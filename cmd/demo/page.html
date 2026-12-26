@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Close-the-books demo</title>
+<meta name="claude:search" content="Interactive demo of a month-end bookkeeping check for an invented firm with three clients. Visitors read each exception found between Stripe, the bank and QuickBooks, approve or dismiss proposed fixes, and watch the difference in the books shrink, with an audit trail.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Libre+Caslon+Text&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--soft:light-dark(#565c63,#a3b0b2);--rule:light-dark(#d5d8da,#2b373a);--teal:light-dark(#0b5d63,#6fc6cc);--on:light-dark(#fff,#0d1416);--field:light-dark(#0b5d63,#0f3a3e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main{padding:clamp(24px,4vw,48px) max(5vw,16px,50vw - 540px)}
+header{background:var(--field);color:#fff}
+h1,h2,.big{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:25px}h3{font-size:17px;margin:0}
+p{margin:6px 0;max-width:68ch}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:24px}
+button{font:inherit;min-height:44px;border-radius:4px;border:1px solid var(--teal);background:none;color:var(--teal);padding:8px 16px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.go{background:var(--teal);color:var(--on)}
+.tabs button{color:#fff;border-color:#ffffff66;text-align:start}
+.tabs button[aria-pressed=true]{background:#fff;color:#0b5d63}
+.tabs small{display:block;font-size:14px}
+.sum{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:16px;align-items:end;padding-bottom:24px;border-bottom:2px solid var(--ink)}
+.big{font-size:clamp(44px,9vw,84px);font-variant-numeric:tabular-nums}
+.sum b{display:block;font-size:25px;font-weight:600}.sum div{color:var(--soft);font-size:14px;line-height:1.35}.sum .big{color:var(--ink);display:block}
+.group{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:32px}
+article{padding:16px 0;border-top:1px solid var(--rule);margin-top:12px}
+.fix{color:var(--teal);font-weight:600}.soft{color:var(--soft);font-size:15px}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+ol{padding-inline-start:20px}li{padding:4px 0}
+@media(max-width:640px){.sum{grid-template-columns:repeat(3,minmax(0,1fr))}.sum>:first-child{grid-column:1/-1}.tabs button{padding:8px}}
+</style></head><body>
+<header><h1>Three clients, one month to close</h1>
+<p>These are invented books. The agent compared Stripe, the bank statement and QuickBooks for each client. Approve a fix, and the books move towards the right total. Nothing changes without you.</p>
+<div class="tabs" id="tabs"></div></header>
+<main><section class="sum" id="sum" aria-live="polite"></section><section id="open"></section><section id="trail"></section>
+<p class="soft">This page replays a saved check. Your decisions stay in this browser tab. The explanations use fixed wording, and no AI decides whether two records match.</p></main>
+<script>
+{
+const data=/*DATA*/[];
+const groups={after_fees:'Sales entered after fees',duplicate:'Entered twice',wrong_amount:'Wrong amounts',missing:'Missing from the books',unclear:'Could not be proven',unexpected:'Not in Stripe',not_received:'Never reached the bank',unknown_deposit:'Unexplained at the bank'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const usd=m=>(m<0?'-':'')+'$'+(Math.abs(m)/1e6).toLocaleString('en-US',{minimumFractionDigits:2});
+const state=data.map(()=>({done:{},trail:[]}));
+let at=data.length-1;
+const open=i=>data[i].items.filter(x=>!state[i].done[x.id]);
+const off=i=>data[i].difference-data[i].items.reduce((s,x)=>s+(state[i].done[x.id]==='approved'?x.effect:0),0);
+const status=i=>open(i).length?`${open(i).length} to decide`:'Ready to close';
+const card=x=>{const e=x.explanation;return `<article><h3>${esc(e.title)}</h3><p>${esc(e.why)}</p>
+${x.fix?`<p class="fix">${esc(e.proposal)}</p>`:'<p class="soft">There is no safe fix to propose, so a person has to find out.</p>'}
+${e.check_first?`<p class="soft">Check first: ${esc(e.check_first)}</p>`:''}
+<div class="act">${x.fix?`<button data-do="approved" data-id="${esc(x.id)}">Approve fix</button>`:''}<button data-do="dismissed" data-id="${esc(x.id)}">${x.type==='not_received'||x.type==='unknown_deposit'?'Dismiss: confirmed with the bank':'Dismiss: confirmed with the client'}</button></div></article>`};
+const draw=()=>{
+const c=data[at],s=state[at],left=open(at);
+$('tabs').innerHTML=data.map((d,i)=>`<button data-tab="${i}" aria-pressed="${i===at}">${esc(d.name)}<small>${status(i)}</small></button>`).join('');
+$('sum').innerHTML=`<div><span class="big">${usd(off(at))}</span>${off(at)?'difference between the books and Stripe':left.length?'The totals agree, but there are still entries to decide':'The totals in the books agree with Stripe'}</div>
+<div><b>${c.matches}</b>matches found by the check</div><div><b>${c.bank_matches}</b>payouts found at the bank</div><div><b>${c.in_transit}</b>in transit, not mistakes</div>`;
+$('open').innerHTML=Object.keys(groups).map(t=>{
+const g=left.filter(x=>x.type===t),fixable=g.filter(x=>x.fix);
+return g.length?`<div class="group"><h2>${groups[t]}</h2>${fixable.length>1?`<button class="go" data-do="approved" data-group="${t}">Approve all ${fixable.length}</button>`:''}</div>${g.map(card).join('')}`:''}).join('')
+||`<div class="group"><h2>${c.items.length?'Every exception has been dealt with':'Nothing to decide'}</h2></div><p>${esc(c.name)} is ready to close.</p>`;
+$('trail').innerHTML=s.trail.length?`<div class="group"><h2>Audit trail</h2><button id="reset">Start over</button></div><ol>${s.trail.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'';
+};
+document.addEventListener('click',ev=>{
+const b=ev.target.closest('button');if(!b)return;
+const s=state[at];
+if(b.dataset.tab)at=+b.dataset.tab;
+else if(b.id==='reset')state[at]={done:{},trail:[]};
+else if(b.dataset.do){
+const time=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+for(const x of open(at).filter(x=>b.dataset.group?x.type===b.dataset.group&&x.fix:x.id===b.dataset.id)){
+s.done[x.id]=b.dataset.do;
+s.trail.push(`${time}: you ${b.dataset.do} “${x.explanation.title}”${b.dataset.do==='dismissed'?(x.type==='not_received'||x.type==='unknown_deposit'?', confirmed with the bank':', confirmed with the client'):''}`)}}
+draw()});
+draw();
+}
+</script></body></html>
