@@ -3,11 +3,24 @@ package flows
 import (
 	"strings"
 	"testing"
+
+	"github.com/yktechstash/close-the-books-agent/internal/check"
 )
 
 func TestShippedFlowsAreSafe(t *testing.T) {
 	if _, err := Default(); err != nil {
 		t.Error(err)
+	}
+	s, err := Open("partner-review.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for kind, want := range map[check.Type]string{
+		check.Missing: "Open", check.Unclear: "Waiting for client", check.NotReceived: "Lost",
+	} {
+		if got, err := s.For(kind).Check("To check", string(kind)); got != want || err != nil {
+			t.Errorf("%s leads to %q, want %q (%v)", kind, got, want, err)
+		}
 	}
 }
 
