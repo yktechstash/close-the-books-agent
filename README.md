@@ -51,7 +51,7 @@ go run ./cmd/worker         # in another
 W=close-harbor-coffee-2026-11
 temporal workflow query -w $W --type state
 temporal workflow update execute -w $W --name decide \
-  --input '{"by": "Your name", "approve": ["duplicate:qb_ch_9_again@a7e6e649", "missing:re_1@59f18b86"]}'
+  --input '{"by": "Your name", "move": "approve", "on": ["duplicate:qb_ch_9_again@a7e6e649", "missing:re_1@59f18b86"]}'
 temporal workflow result -w $W
 ```
 

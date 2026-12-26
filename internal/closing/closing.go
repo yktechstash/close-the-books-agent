@@ -5,6 +5,8 @@ import (
 
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/yktechstash/close-the-books-agent/internal/recon"
 )
 
 const (
@@ -21,7 +23,7 @@ func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	if err := q.Flows.Validate(); err != nil {
 		return State{}, temporal.NewNonRetryableApplicationError("these states cannot be used: "+err.Error(), badData, err)
 	}
-	r := &run{client: q.Client, flows: q.Flows, busy: true, dismissed: map[string]bool{}}
+	r := &run{client: q.Client, flows: q.Flows, busy: true, board: recon.NewBoard(q.Flows)}
 	if err := workflow.SetQueryHandler(ctx, StateQuery, func() (State, error) { return r.state, nil }); err != nil {
 		return State{}, err
 	}

@@ -10,40 +10,56 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/yktechstash/close-the-books-agent/internal/check"
-	"github.com/yktechstash/close-the-books-agent/internal/explain"
+	"github.com/yktechstash/close-the-books-agent/internal/flow"
 )
 
-// decide carries out a decision, checks the books again and returns what
-// happened to each exception. Once started it finishes, even if the month end is
-// cancelled, so that no change is missing from the audit trail.
+// decide carries out a decision and returns what happened to each exception.
+// Once started it finishes, even if the month end is cancelled, so that no
+// change is missing from the audit trail.
 func (r *run) decide(ctx workflow.Context, d Decision) ([]Event, error) {
 	r.busy = true
 	defer func() { r.busy = false }()
 	ctx, _ = workflow.NewDisconnectedContext(ctx)
 	from := len(r.state.Audit)
-
-	var a *Activities
-	for _, id := range d.Approve {
-		// The audit length makes the key unique to this approval, and a retry reuses it.
-		key := fmt.Sprintf("%s/%d", workflow.GetInfo(ctx).WorkflowExecution.RunID, len(r.state.Audit))
-		err := workflow.ExecuteActivity(withOptions(ctx), a.ApplyFix, r.client, key, id).Get(ctx, nil)
-		var failed *temporal.ApplicationError
-		if errors.As(err, &failed) {
-			r.record(ctx, Event{By: d.By, Action: "not applied", Exception: id, Note: failed.Message()})
-		} else if err != nil {
+	for _, id := range d.On {
+		if err := r.moveException(ctx, d, id); err != nil {
 			r.failure = err
 			return r.state.Audit[from:], err
-		} else {
-			r.record(ctx, Event{By: d.By, Action: "approved", Exception: id, Note: d.Note})
 		}
-	}
-	for _, id := range d.Dismiss {
-		r.dismissed[id] = true
-		r.record(ctx, Event{By: d.By, Action: "dismissed", Exception: id, Note: d.Note})
 	}
 	done := slices.Clone(r.state.Audit[from:])
 	r.failure = r.check(ctx)
 	return done, r.failure
+}
+
+// moveException makes one move. When the move applies a fix, the state changes
+// only if the ledger accepts it.
+func (r *run) moveException(ctx workflow.Context, d Decision, id string) error {
+	item, _ := r.find(id)
+	f := r.flows.For(item.Type)
+	to, err := f.Fire(item.State, d.Move)
+	if err != nil {
+		return err
+	}
+	e := Event{By: d.By, Action: d.Move, Exception: id, From: item.State, To: to, Note: d.Note}
+	if m, _ := f.Find(item.State, d.Move); m.Does != flow.ApplyFix {
+		r.record(ctx, e)
+		return r.board.Move(item.Exception, d.Move)
+	}
+	var a *Activities
+	// The audit length makes the key unique to this approval, and a retry reuses it.
+	key := fmt.Sprintf("%s/%d", workflow.GetInfo(ctx).WorkflowExecution.RunID, len(r.state.Audit))
+	err = workflow.ExecuteActivity(withOptions(ctx), a.ApplyFix, r.client, key, id).Get(ctx, nil)
+	var refused *temporal.ApplicationError
+	if errors.As(err, &refused) {
+		e.Action, e.To, e.Note = d.Move+" (not applied)", item.State, refused.Message()
+	} else if err != nil {
+		return err
+	} else if err := r.board.Move(item.Exception, d.Move); err != nil {
+		return err
+	}
+	r.record(ctx, e)
+	return nil
 }
 
 func (r *run) check(ctx workflow.Context) error {
@@ -52,12 +68,20 @@ func (r *run) check(ctx workflow.Context) error {
 	if err := workflow.ExecuteActivity(withOptions(ctx), a.Check, r.client).Get(ctx, &report); err != nil {
 		return err
 	}
-	r.state.Report, r.state.Open = report, nil
-	for _, e := range report.Exceptions {
-		if !r.dismissed[e.ID] {
-			r.state.Open = append(r.state.Open, Item{e, explain.Plain(e)})
-		}
+	first := len(r.board.Records) == 0
+	changes, err := r.board.Update(report)
+	if err != nil {
+		return err
 	}
+	if first {
+		r.record(ctx, Event{By: agent, Action: "checked", Note: r.board.Summary()})
+		changes = nil
+	}
+	for _, c := range changes {
+		r.record(ctx, Event{By: agent, Action: "check: " + c.Found, Record: c.Record, From: c.From, To: c.To})
+	}
+	r.state.Report = report
+	r.refresh()
 	return nil
 }
 

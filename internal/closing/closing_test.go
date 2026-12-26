@@ -87,23 +87,27 @@ func sort(open []Item) (fixable, other []string) {
 
 func TestCleanBooksNeedNobody(t *testing.T) {
 	s := newHarness(t).finish("Juniper Yoga")
-	require.Empty(t, s.Audit)
+	require.Len(t, s.Audit, 1, "the agent checks the books")
 }
 
 func TestApprovingAndDismissingFinishesTheMonth(t *testing.T) {
 	h := newHarness(t)
 	h.decide(time.Hour, true, func(s State) Decision {
 		fixable, _ := sort(s.Open)
-		return Decision{By: "Asha", Approve: fixable}
+		return Decision{By: "Asha", Move: "approve", On: fixable}
 	})
 	h.decide(2*time.Hour, true, func(s State) Decision {
 		_, other := sort(s.Open)
-		return Decision{By: "Asha", Dismiss: other, Note: "Confirmed with the client"}
+		return Decision{By: "Asha", Move: "dismiss", On: other, Note: "Confirmed with the client"}
 	})
 	s := h.finish(messy)
 	require.Empty(t, s.Open)
 	require.Zero(t, s.Report.Difference)
+	require.Len(t, s.Settled, 2)
 	require.Len(t, people(s), 8, "every exception needs its own line")
+	for _, r := range s.Records {
+		require.NotEqual(t, "Fix applied", r.State, "the next check should have confirmed %s", r.ID)
+	}
 }
 
 func TestSilenceIsNeverApproval(t *testing.T) {
@@ -111,10 +115,8 @@ func TestSilenceIsNeverApproval(t *testing.T) {
 	h.RegisterDelayedCallback(func() {
 		s := h.state()
 		require.Len(t, s.Open, 8)
-		for _, e := range s.Audit {
-			require.Equal(t, "reminded", e.Action)
-		}
-		require.Len(t, s.Audit, 9)
+		require.Empty(t, people(s))
+		require.Len(t, s.Audit, 1+9, "one check, and a reminder every three days")
 		h.CancelWorkflow()
 	}, 28*24*time.Hour)
 	h.ExecuteWorkflow(CloseMonth, standard(t, messy))
