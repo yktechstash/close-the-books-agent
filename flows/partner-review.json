@@ -1,0 +1,51 @@
+{
+  "books": {
+    "start": "To check",
+    "states": [
+      {"name": "To check"},
+      {"name": "Matched", "done": true},
+      {"name": "Open"},
+      {"name": "Waiting for client"},
+      {"name": "Waiting for partner"},
+      {"name": "Fix applied", "done": true},
+      {"name": "Dismissed", "done": true},
+      {"name": "Removed", "done": true}
+    ],
+    "on_check": {"matched": "Matched", "removed": "Removed", "exception": "Open", "unclear": "Waiting for client"},
+    "moves": [
+      {"name": "ask client", "from": ["Open"], "to": "Waiting for client"},
+      {"name": "client replied", "from": ["Waiting for client"], "to": "Open", "needs": ["note"]},
+      {"name": "propose fix", "from": ["Open"], "to": "Waiting for partner", "needs": ["fix"]},
+      {"name": "approve", "from": ["Waiting for partner"], "to": "Fix applied", "does": "apply_fix", "needs": ["another_person"]},
+      {"name": "send back", "from": ["Waiting for partner"], "to": "Open", "needs": ["note"]},
+      {"name": "dismiss", "from": ["Open"], "to": "Dismissed", "needs": ["note"]},
+      {"name": "reopen", "from": ["Dismissed"], "to": "Open", "needs": ["note"]}
+    ]
+  },
+  "bank": {
+    "start": "To check",
+    "states": [
+      {"name": "To check"},
+      {"name": "Received", "done": true},
+      {"name": "In transit", "done": true},
+      {"name": "Lost"},
+      {"name": "With the bank"},
+      {"name": "Resolved", "done": true},
+      {"name": "Removed", "done": true}
+    ],
+    "on_check": {"matched": "Received", "in_transit": "In transit", "removed": "Removed", "exception": "Lost"},
+    "moves": [
+      {"name": "call the bank", "from": ["Lost"], "to": "With the bank"},
+      {"name": "resolve", "from": ["With the bank"], "to": "Resolved", "needs": ["note"]}
+    ]
+  },
+  "month": {
+    "start": "Reviewing",
+    "states": [{"name": "Reviewing"}, {"name": "Waiting for sign-off"}, {"name": "Closed", "done": true}],
+    "moves": [
+      {"name": "submit", "from": ["Reviewing"], "to": "Waiting for sign-off"},
+      {"name": "sign off", "from": ["Waiting for sign-off"], "to": "Closed", "needs": ["another_person"]},
+      {"name": "send back", "from": ["Waiting for sign-off"], "to": "Reviewing", "needs": ["note"]}
+    ]
+  }
+}
