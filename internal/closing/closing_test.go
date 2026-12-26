@@ -1,0 +1,104 @@
+package closing
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/testsuite"
+
+	"github.com/yktechstash/close-the-books-agent/internal/books"
+	"github.com/yktechstash/close-the-books-agent/internal/ledger"
+	"github.com/yktechstash/close-the-books-agent/internal/sample"
+)
+
+const messy = "Fable Print Shop"
+
+type harness struct {
+	*testsuite.TestWorkflowEnvironment
+	t      *testing.T
+	ledger *ledger.Memory
+}
+
+func newHarness(t *testing.T) *harness {
+	var months []books.Month
+	for _, c := range sample.Firm() {
+		months = append(months, c.Month)
+	}
+	h := &harness{(&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment(), t, ledger.NewMemory(months...)}
+	h.RegisterActivity(&Activities{Ledger: h.ledger})
+	return h
+}
+
+// decide sends a decision after a delay and checks whether it was accepted.
+func (h *harness) decide(after time.Duration, accepted bool, make func(State) Decision) {
+	h.RegisterDelayedCallback(func() {
+		h.UpdateWorkflow(DecideUpdate, "", &testsuite.TestUpdateCallback{
+			OnAccept:   func() { require.True(h.t, accepted, "the decision should have been refused") },
+			OnReject:   func(err error) { require.False(h.t, accepted, "refused: %v", err) },
+			OnComplete: func(_ any, err error) { require.NoError(h.t, err) },
+		}, make(h.state()))
+	}, after)
+}
+
+func (h *harness) state() (s State) {
+	v, err := h.QueryWorkflow(StateQuery)
+	require.NoError(h.t, err)
+	require.NoError(h.t, v.Get(&s))
+	return s
+}
+
+func (h *harness) finish(client string) (s State) {
+	h.ExecuteWorkflow(CloseMonth, client)
+	require.True(h.t, h.IsWorkflowCompleted())
+	require.NoError(h.t, h.GetWorkflowError())
+	require.NoError(h.t, h.GetWorkflowResult(&s))
+	return s
+}
+
+func sort(open []Item) (fixable, other []string) {
+	for _, e := range open {
+		if e.Fix != nil {
+			fixable = append(fixable, e.ID)
+		} else {
+			other = append(other, e.ID)
+		}
+	}
+	return fixable, other
+}
+
+func TestCleanBooksNeedNobody(t *testing.T) {
+	s := newHarness(t).finish("Juniper Yoga")
+	require.Empty(t, s.Audit)
+}
+
+func TestApprovingAndDismissingFinishesTheMonth(t *testing.T) {
+	h := newHarness(t)
+	h.decide(time.Hour, true, func(s State) Decision {
+		fixable, _ := sort(s.Open)
+		return Decision{By: "Asha", Approve: fixable}
+	})
+	h.decide(2*time.Hour, true, func(s State) Decision {
+		_, other := sort(s.Open)
+		return Decision{By: "Asha", Dismiss: other, Note: "Confirmed with the client"}
+	})
+	s := h.finish(messy)
+	require.Empty(t, s.Open)
+	require.Zero(t, s.Report.Difference)
+	require.Len(t, s.Audit, 8, "every exception needs its own line")
+}
+
+func TestSilenceIsNeverApproval(t *testing.T) {
+	h := newHarness(t)
+	h.RegisterDelayedCallback(func() {
+		s := h.state()
+		require.Len(t, s.Open, 8)
+		for _, e := range s.Audit {
+			require.Equal(t, "reminded", e.Action)
+		}
+		require.Len(t, s.Audit, 9)
+		h.CancelWorkflow()
+	}, 28*24*time.Hour)
+	h.ExecuteWorkflow(CloseMonth, messy)
+	require.Error(t, h.GetWorkflowError())
+}
