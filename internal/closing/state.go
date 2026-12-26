@@ -18,12 +18,12 @@ type Request struct {
 	Flows  flows.Set `json:"flows"`
 }
 
-// Decision is one person's move, for some of the exceptions. Each one
-// gets its own line in the audit trail.
+// Decision is one person's move, for some of the exceptions or for the month.
+// Each exception gets its own line in the audit trail.
 type Decision struct {
 	By   string   `json:"by"`
 	Move string   `json:"move"` // a move from the firm's flow, such as "approve"
-	On   []string `json:"on"`   // exception IDs
+	On   []string `json:"on"`   // exception IDs, or empty to move the month itself
 	Note string   `json:"note"`
 }
 
@@ -50,6 +50,8 @@ type Item struct {
 
 // State is where the month end stands.
 type State struct {
+	Month   string         `json:"month"`
+	Moves   []string       `json:"moves"` // what a person can do with the month itself
 	Report  check.Report   `json:"report"`
 	Records []recon.Record `json:"records"` // every line being reconciled, and its state
 	Open    []Item         `json:"open"`
@@ -80,6 +82,7 @@ func (r *run) refresh() {
 		}
 	}
 	r.state.Records = slices.Clone(r.board.Records)
+	r.state.Moves = names(r.flows.Month.From(r.state.Month), false)
 }
 
 // names lists the moves a person can make. Some need an exception with a fix.

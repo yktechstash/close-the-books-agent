@@ -87,7 +87,8 @@ func sort(open []Item) (fixable, other []string) {
 
 func TestCleanBooksNeedNobody(t *testing.T) {
 	s := newHarness(t).finish("Juniper Yoga")
-	require.Len(t, s.Audit, 1, "the agent checks the books")
+	require.Equal(t, "Closed", s.Month)
+	require.Len(t, s.Audit, 2, "the agent checks, then closes the month")
 }
 
 func TestApprovingAndDismissingFinishesTheMonth(t *testing.T) {

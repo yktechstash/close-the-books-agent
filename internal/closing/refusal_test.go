@@ -16,7 +16,7 @@ func TestBadDecisionsAreRefused(t *testing.T) {
 	h := newHarness(t)
 	for i, make := range []func(fixable, other []string) Decision{
 		func(f, _ []string) Decision { return Decision{Move: "approve", On: f} },                               // no name
-		func(_, _ []string) Decision { return Decision{By: "Asha", Move: "close"} },                            // nothing chosen
+		func(_, _ []string) Decision { return Decision{By: "Asha", Move: "close"} },                            // closes by itself
 		func(_, o []string) Decision { return Decision{By: "Asha", Move: "approve", On: o} },                   // no fix to approve
 		func(_, o []string) Decision { return Decision{By: "Asha", Move: "dismiss", On: o} },                   // no note
 		func(f, _ []string) Decision { return Decision{By: "Asha", Move: "approve", On: append(f[:1], f[0])} }, // listed twice
@@ -73,7 +73,7 @@ func TestCancellingFinishesTheDecision(t *testing.T) {
 	h := newHarness(t)
 	var a *Activities
 	h.OnActivity(a.ApplyFix, mock.Anything, mock.Anything, mock.Anything, mock.Anything).After(3 * time.Hour).Return(nil)
-	h.OnActivity(a.Remind, mock.Anything, mock.Anything, mock.Anything).After(2 * time.Hour).Return(nil)
+	h.OnActivity(a.Remind, mock.Anything, mock.Anything, mock.Anything, mock.Anything).After(2 * time.Hour).Return(nil)
 	h.decide(remindEvery-time.Hour, true, func(s State) Decision {
 		fixable, _ := sort(s.Open)
 		return Decision{By: "Asha", Move: "approve", On: fixable[:1]}

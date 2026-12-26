@@ -21,6 +21,9 @@ func (r *run) decide(ctx workflow.Context, d Decision) ([]Event, error) {
 	defer func() { r.busy = false }()
 	ctx, _ = workflow.NewDisconnectedContext(ctx)
 	from := len(r.state.Audit)
+	if len(d.On) == 0 {
+		r.failure = r.moveMonth(ctx, d.By, d.Move, d.Note)
+	}
 	for _, id := range d.On {
 		if err := r.moveException(ctx, d, id); err != nil {
 			r.failure = err
@@ -28,7 +31,9 @@ func (r *run) decide(ctx workflow.Context, d Decision) ([]Event, error) {
 		}
 	}
 	done := slices.Clone(r.state.Audit[from:])
-	r.failure = r.check(ctx)
+	if len(d.On) > 0 {
+		r.failure = r.check(ctx)
+	}
 	return done, r.failure
 }
 
@@ -62,6 +67,28 @@ func (r *run) moveException(ctx workflow.Context, d Decision, id string) error {
 	return nil
 }
 
+// moveMonth moves the month itself. Before it can finish, the books are checked
+// once more, because someone may have edited them in the meantime.
+func (r *run) moveMonth(ctx workflow.Context, by, move, note string) error {
+	to, err := r.flows.Month.Fire(r.state.Month, move)
+	if err != nil {
+		return err
+	}
+	e := Event{By: by, Action: move, From: r.state.Month, To: to, Note: note}
+	if r.flows.Month.Done(to) {
+		if err := r.check(ctx); err != nil {
+			return err
+		}
+		if len(r.state.Open) > 0 {
+			e.Action, e.To, e.Note = move+" (not done)", e.From, "the books have changed and need another look"
+		}
+	}
+	r.state.Month = e.To
+	r.record(ctx, e)
+	r.refresh()
+	return nil
+}
+
 func (r *run) check(ctx workflow.Context) error {
 	var a *Activities
 	var report check.Report
@@ -88,7 +115,7 @@ func (r *run) check(ctx workflow.Context) error {
 func (r *run) remind(ctx workflow.Context) error {
 	var a *Activities
 	r.record(ctx, Event{By: agent, Action: "reminded"})
-	return workflow.ExecuteActivity(withOptions(ctx), a.Remind, r.client, len(r.state.Open)).Get(ctx, nil)
+	return workflow.ExecuteActivity(withOptions(ctx), a.Remind, r.client, r.state.Month, len(r.state.Open)).Get(ctx, nil)
 }
 
 func (r *run) record(ctx workflow.Context, e Event) {

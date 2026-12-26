@@ -54,8 +54,8 @@ func (a *Activities) ApplyFix(ctx context.Context, client, key, exceptionID stri
 	return err
 }
 
-// Remind tells the firm that exceptions are still waiting. For now it only logs.
-func (a *Activities) Remind(ctx context.Context, client string, open int) error {
-	activity.GetLogger(ctx).Info("Exceptions are waiting for a person", "client", client, "open", open)
+// Remind tells the firm that a month end is still waiting. For now it only logs.
+func (a *Activities) Remind(ctx context.Context, client, month string, open int) error {
+	activity.GetLogger(ctx).Info("A month end is waiting for a person", "client", client, "month", month, "open", open)
 	return nil
 }
