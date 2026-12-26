@@ -28,16 +28,17 @@ article{padding:16px 0;border-top:1px solid var(--rule);margin-top:12px}
 .fix{color:var(--teal);font-weight:600}.soft{color:var(--soft);font-size:15px}
 .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 ol{padding-inline-start:20px}li{padding:4px 0}
+.lane{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.lane div{flex:1 1 120px;border:1px solid var(--rule);border-radius:4px;padding:8px 12px;font-size:14px;line-height:1.35}.lane b{display:block;font-size:22px}.lane .wait{background:var(--field);border-color:var(--field);color:#fff}.lane .none{color:var(--soft)}
 @media(max-width:640px){.sum{grid-template-columns:repeat(3,minmax(0,1fr))}.sum>:first-child{grid-column:1/-1}.tabs button{padding:8px}}
 </style></head><body>
 <header><h1>Three clients, one month to close</h1>
 <p>These are invented books. The agent compared Stripe, the bank statement and QuickBooks for each client. Approve a fix, and the books move towards the right total. Nothing changes without you.</p>
 <div class="tabs" id="tabs"></div></header>
-<main><section class="sum" id="sum" aria-live="polite"></section><section id="open"></section><section id="trail"></section>
+<main><section class="sum" id="sum" aria-live="polite"></section><section id="states" aria-label="Where every record stands"></section><section id="open"></section><section id="trail"></section>
 <p class="soft">This page replays a saved check. Your decisions stay in this browser tab. The explanations use fixed wording, and no AI decides whether two records match.</p></main>
 <script>
 {
-const data=/*DATA*/[];
+const saved=/*DATA*/{},data=saved.clients;
 const groups={after_fees:'Sales entered after fees',duplicate:'Entered twice',wrong_amount:'Wrong amounts',missing:'Missing from the books',unclear:'Could not be proven',unexpected:'Not in Stripe',not_received:'Never reached the bank',unknown_deposit:'Unexplained at the bank'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
@@ -47,6 +48,12 @@ let at=data.length-1;
 const open=i=>data[i].items.filter(x=>!state[i].done[x.id]);
 const off=i=>data[i].difference-data[i].items.reduce((s,x)=>s+(state[i].done[x.id]==='approved'?x.effect:0),0);
 const status=i=>open(i).length?`${open(i).length} to decide`:'Ready to close';
+// After an approval the next check finds each Stripe record matched and the old entry gone.
+const now=(i,r)=>{const d=state[i].done[r.exception],f=saved.flows[r.id.split('/')[0]];
+return d==='dismissed'?'Dismissed':d==='approved'?f.on_check[r.id.includes('/stripe:')?'matched':'removed']:r.state};
+const lane=(key,title)=>{const f=saved.flows[key],all=data[at].records.filter(r=>r.id.startsWith(key+'/')).map(r=>now(at,r));
+return `<h3 style="margin-top:20px">${title}</h3><div class="lane">${f.states.filter(x=>x.name!==f.start&&x.name!=='Fix applied').map(x=>{
+const n=all.filter(y=>y===x.name).length;return `<div class="${n?(x.done?'':'wait'):'none'}"><b>${n}</b>${esc(x.name)}</div>`}).join('')}</div>`};
 const card=x=>{const e=x.explanation;return `<article><h3>${esc(e.title)}</h3><p>${esc(e.why)}</p>
 ${x.fix?`<p class="fix">${esc(e.proposal)}</p>`:'<p class="soft">There is no safe fix to propose, so a person has to find out.</p>'}
 ${e.check_first?`<p class="soft">Check first: ${esc(e.check_first)}</p>`:''}
@@ -56,6 +63,7 @@ const c=data[at],s=state[at],left=open(at);
 $('tabs').innerHTML=data.map((d,i)=>`<button data-tab="${i}" aria-pressed="${i===at}">${esc(d.name)}<small>${status(i)}</small></button>`).join('');
 $('sum').innerHTML=`<div><span class="big">${usd(off(at))}</span>${off(at)?'difference between the books and Stripe':left.length?'The totals agree, but there are still entries to decide':'The totals in the books agree with Stripe'}</div>
 <div><b>${c.matches}</b>matches found by the check</div><div><b>${c.bank_matches}</b>payouts found at the bank</div><div><b>${c.in_transit}</b>in transit, not mistakes</div>`;
+$('states').innerHTML=lane('books','Every record in the books')+lane('bank','Every payout and deposit at the bank');
 $('open').innerHTML=Object.keys(groups).map(t=>{
 const g=left.filter(x=>x.type===t),fixable=g.filter(x=>x.fix);
 return g.length?`<div class="group"><h2>${groups[t]}</h2>${fixable.length>1?`<button class="go" data-do="approved" data-group="${t}">Approve all ${fixable.length}</button>`:''}</div>${g.map(card).join('')}`:''}).join('')
