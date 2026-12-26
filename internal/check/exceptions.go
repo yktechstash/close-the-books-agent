@@ -25,6 +25,13 @@ const (
 	UnknownDeposit Type = "unknown_deposit" // a Stripe deposit that no payout explains
 )
 
+// Types lists every type of exception.
+var Types = []Type{Duplicate, AfterFees, WrongAmount, Missing, Unexpected, Unclear, NotReceived, UnknownDeposit}
+
+// AtBank reports whether the problem is between Stripe and the bank. All others
+// are between Stripe and the books.
+func (t Type) AtBank() bool { return t == NotReceived || t == UnknownDeposit }
+
 // Exception is a difference that a person needs to look at. Its ID covers what
 // it says, so a decision about one version never applies to a changed one.
 type Exception struct {
