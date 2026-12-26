@@ -10,17 +10,19 @@ import (
 	"log"
 	"os"
 
+	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 	"github.com/yktechstash/close-the-books-agent/internal/explain"
 	"github.com/yktechstash/close-the-books-agent/internal/money"
+	"github.com/yktechstash/close-the-books-agent/internal/recon"
 	"github.com/yktechstash/close-the-books-agent/internal/sample"
 )
 
 //go:embed page.html
 var page []byte
 
-const marker = "/*DATA*/[]"
+const marker = "/*DATA*/{}"
 
 // client is what the page needs to know about one month end.
 type client struct {
@@ -30,6 +32,7 @@ type client struct {
 	BankMatches int            `json:"bank_matches"`
 	InTransit   int            `json:"in_transit"`
 	Items       []closing.Item `json:"items"`
+	Records     []recon.Record `json:"records"`
 }
 
 func main() {
@@ -43,19 +46,27 @@ func main() {
 }
 
 func render() ([]byte, error) {
+	set, err := flows.Default()
+	if err != nil {
+		return nil, err
+	}
 	var clients []client
 	for _, c := range sample.Firm() {
 		r, err := check.Run(c.Month)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", c.Month.Client, err)
 		}
+		board := recon.NewBoard(set)
+		if _, err := board.Update(r); err != nil {
+			return nil, err
+		}
 		items := []closing.Item{}
 		for _, e := range r.Exceptions {
 			items = append(items, closing.Item{Exception: e, Explanation: explain.Plain(e)})
 		}
-		clients = append(clients, client{r.Client, r.Difference, len(r.Matches), len(r.BankMatches), len(r.InTransit), items})
+		clients = append(clients, client{r.Client, r.Difference, len(r.Matches), len(r.BankMatches), len(r.InTransit), items, board.Records})
 	}
-	data, err := json.Marshal(clients) // Marshal escapes <, > and &, so this is safe inside a script
+	data, err := json.Marshal(map[string]any{"clients": clients, "flows": set}) // Marshal escapes <, > and &, so this is safe inside a script
 	if err != nil {
 		return nil, err
 	}

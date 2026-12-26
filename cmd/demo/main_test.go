@@ -11,7 +11,7 @@ func TestRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := string(out)
-	for _, want := range []string{"Juniper Yoga", "Harbor Coffee", "Fable Print Shop", "Entered twice: sale on invoice 1009"} {
+	for _, want := range []string{"Juniper Yoga", "Harbor Coffee", "Needs review", "Fable Print Shop", "Entered twice: sale on invoice 1009"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not contain %q", want)
 		}
