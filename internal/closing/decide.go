@@ -29,17 +29,17 @@ func (r *run) decide(ctx workflow.Context, d Decision) ([]Event, error) {
 		err := workflow.ExecuteActivity(withOptions(ctx), a.ApplyFix, r.client, key, id).Get(ctx, nil)
 		var failed *temporal.ApplicationError
 		if errors.As(err, &failed) {
-			r.record(ctx, d.By, "not applied", id, failed.Message())
+			r.record(ctx, Event{By: d.By, Action: "not applied", Exception: id, Note: failed.Message()})
 		} else if err != nil {
 			r.failure = err
 			return r.state.Audit[from:], err
 		} else {
-			r.record(ctx, d.By, "approved", id, d.Note)
+			r.record(ctx, Event{By: d.By, Action: "approved", Exception: id, Note: d.Note})
 		}
 	}
 	for _, id := range d.Dismiss {
 		r.dismissed[id] = true
-		r.record(ctx, d.By, "dismissed", id, d.Note)
+		r.record(ctx, Event{By: d.By, Action: "dismissed", Exception: id, Note: d.Note})
 	}
 	done := slices.Clone(r.state.Audit[from:])
 	r.failure = r.check(ctx)
@@ -63,12 +63,13 @@ func (r *run) check(ctx workflow.Context) error {
 
 func (r *run) remind(ctx workflow.Context) error {
 	var a *Activities
-	r.record(ctx, "agent", "reminded", "", "")
+	r.record(ctx, Event{By: agent, Action: "reminded"})
 	return workflow.ExecuteActivity(withOptions(ctx), a.Remind, r.client, len(r.state.Open)).Get(ctx, nil)
 }
 
-func (r *run) record(ctx workflow.Context, by, action, exception, note string) {
-	r.state.Audit = append(r.state.Audit, Event{workflow.Now(ctx), by, action, exception, note})
+func (r *run) record(ctx workflow.Context, e Event) {
+	e.At = workflow.Now(ctx)
+	r.state.Audit = append(r.state.Audit, e)
 }
 
 func withOptions(ctx workflow.Context) workflow.Context {
