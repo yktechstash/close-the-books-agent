@@ -3,6 +3,7 @@ package closing
 import (
 	"time"
 
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
 
@@ -16,8 +17,11 @@ const (
 
 // CloseMonth checks a client's books, then waits until a person has dealt with
 // every exception. If nobody answers it sends reminders and keeps waiting.
-func CloseMonth(ctx workflow.Context, client string) (State, error) {
-	r := &run{client: client, busy: true, dismissed: map[string]bool{}}
+func CloseMonth(ctx workflow.Context, q Request) (State, error) {
+	if err := q.Flows.Validate(); err != nil {
+		return State{}, temporal.NewNonRetryableApplicationError("these states cannot be used: "+err.Error(), badData, err)
+	}
+	r := &run{client: q.Client, flows: q.Flows, busy: true, dismissed: map[string]bool{}}
 	if err := workflow.SetQueryHandler(ctx, StateQuery, func() (State, error) { return r.state, nil }); err != nil {
 		return State{}, err
 	}

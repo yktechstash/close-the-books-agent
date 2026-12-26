@@ -11,6 +11,7 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 
+	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 	"github.com/yktechstash/close-the-books-agent/internal/ledger"
@@ -18,6 +19,10 @@ import (
 )
 
 func main() {
+	set, err := flows.Default()
+	if err != nil {
+		log.Fatal(err)
+	}
 	c, err := client.Dial(client.Options{HostPort: os.Getenv("TEMPORAL_ADDRESS")})
 	if err != nil {
 		log.Fatal(err)
@@ -39,7 +44,7 @@ func main() {
 	for _, m := range months {
 		id := "close-" + strings.ReplaceAll(strings.ToLower(m.Client), " ", "-") + m.Start.Format("-2006-01")
 		run, err := c.ExecuteWorkflow(context.Background(),
-			client.StartWorkflowOptions{ID: id, TaskQueue: closing.TaskQueue}, closing.CloseMonth, m.Client)
+			client.StartWorkflowOptions{ID: id, TaskQueue: closing.TaskQueue}, closing.CloseMonth, closing.Request{Client: m.Client, Flows: set})
 		if err != nil {
 			log.Printf("could not start %s: %v", id, err)
 			return

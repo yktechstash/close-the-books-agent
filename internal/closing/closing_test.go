@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/testsuite"
 
+	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/ledger"
 	"github.com/yktechstash/close-the-books-agent/internal/sample"
@@ -48,12 +49,29 @@ func (h *harness) state() (s State) {
 	return s
 }
 
+// standard asks for a month end with the default states.
+func standard(t *testing.T, client string) Request {
+	set, err := flows.Default()
+	require.NoError(t, err)
+	return Request{Client: client, Flows: set}
+}
+
 func (h *harness) finish(client string) (s State) {
-	h.ExecuteWorkflow(CloseMonth, client)
+	h.ExecuteWorkflow(CloseMonth, standard(h.t, client))
 	require.True(h.t, h.IsWorkflowCompleted())
 	require.NoError(h.t, h.GetWorkflowError())
 	require.NoError(h.t, h.GetWorkflowResult(&s))
 	return s
+}
+
+// people returns the audit lines for what a person did.
+func people(s State) (out []Event) {
+	for _, e := range s.Audit {
+		if e.By != agent {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 func sort(open []Item) (fixable, other []string) {
@@ -85,7 +103,7 @@ func TestApprovingAndDismissingFinishesTheMonth(t *testing.T) {
 	s := h.finish(messy)
 	require.Empty(t, s.Open)
 	require.Zero(t, s.Report.Difference)
-	require.Len(t, s.Audit, 8, "every exception needs its own line")
+	require.Len(t, people(s), 8, "every exception needs its own line")
 }
 
 func TestSilenceIsNeverApproval(t *testing.T) {
@@ -99,6 +117,6 @@ func TestSilenceIsNeverApproval(t *testing.T) {
 		require.Len(t, s.Audit, 9)
 		h.CancelWorkflow()
 	}, 28*24*time.Hour)
-	h.ExecuteWorkflow(CloseMonth, messy)
+	h.ExecuteWorkflow(CloseMonth, standard(t, messy))
 	require.Error(t, h.GetWorkflowError())
 }
