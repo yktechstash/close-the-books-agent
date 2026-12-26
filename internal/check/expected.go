@@ -46,7 +46,11 @@ func Expected(m books.Month) []books.Entry {
 // against it: every payout must be present and equal the items inside it. No ID
 // may repeat, because a fix finds the entries to remove by their IDs.
 func Verify(m books.Month) error {
-	for _, side := range [][]books.Entry{Expected(m), m.Entries} {
+	var bank []books.Entry
+	for _, line := range m.Bank {
+		bank = append(bank, books.Entry{ID: line.ID})
+	}
+	for _, side := range [][]books.Entry{Expected(m), m.Entries, bank} {
 		seen := map[string]bool{}
 		for _, e := range side {
 			if seen[e.ID] {
