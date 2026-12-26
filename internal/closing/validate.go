@@ -17,11 +17,20 @@ func (r *run) validate(d Decision) error {
 	if r.busy {
 		return errors.New("the books are being checked, so look at the new state and try again")
 	}
+	if r.flows.Month.Done(r.state.Month) {
+		return errors.New("the month end is over")
+	}
 	if strings.TrimSpace(d.By) == "" || same(d.By, agent) {
 		return errors.New("a decision needs the name of the person making it")
 	}
 	if len(d.On) == 0 {
-		return errors.New("the decision does not name any exception")
+		if err := r.allowed(d, r.flows.Month, r.state.Month, ""); err != nil {
+			return err
+		}
+		if m, _ := r.flows.Month.Find(r.state.Month, d.Move); r.flows.Month.Done(m.To) && len(r.state.Open) > 0 {
+			return fmt.Errorf("%d exceptions are still open, so the month cannot finish", len(r.state.Open))
+		}
+		return nil
 	}
 	for i, id := range d.On {
 		if slices.Contains(d.On[:i], id) {
@@ -51,6 +60,9 @@ func (r *run) allowed(d Decision, f flow.Flow, state, id string) error {
 	if !ok {
 		return fmt.Errorf("the flow has no move %q", d.Move)
 	}
+	if m.Auto {
+		return fmt.Errorf("%q happens by itself once every exception is settled", d.Move)
+	}
 	if m.Requires(flow.Note) && strings.TrimSpace(d.Note) == "" {
 		return fmt.Errorf("%q needs a note", d.Move)
 	}
@@ -60,7 +72,7 @@ func (r *run) allowed(d Decision, f flow.Flow, state, id string) error {
 	return nil
 }
 
-// lastMover returns the last person who moved an exception. Looking further back could leave a firm of two with nobody to approve.
+// lastMover returns the last person who moved an exception, or the month. Looking further back could leave a firm of two with nobody to approve.
 func (r *run) lastMover(id string) string {
 	for _, e := range slices.Backward(r.state.Audit) {
 		if e.By != agent && e.Exception == id && e.From != e.To {

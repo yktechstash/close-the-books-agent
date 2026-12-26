@@ -1,5 +1,6 @@
 // Command worker runs the month-end workflow for the invented sample firm. It
-// connects to TEMPORAL_ADDRESS, or to localhost:7233.
+// connects to TEMPORAL_ADDRESS, or to localhost:7233. Give it a file, such as
+// flows/partner-review.json, to use a firm's own states.
 package main
 
 import (
@@ -20,8 +21,11 @@ import (
 
 func main() {
 	set, err := flows.Default()
+	if len(os.Args) > 1 {
+		set, err = flows.Open(os.Args[1])
+	}
 	if err != nil {
-		log.Fatal(err)
+		log.Fatalf("the file of states cannot be used: %v", err)
 	}
 	c, err := client.Dial(client.Options{HostPort: os.Getenv("TEMPORAL_ADDRESS")})
 	if err != nil {

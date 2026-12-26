@@ -17,13 +17,15 @@ const (
 	remindEvery = 3 * 24 * time.Hour
 )
 
-// CloseMonth checks a client's books, then waits until a person has dealt with
-// every exception. If nobody answers it sends reminders and keeps waiting.
+// CloseMonth checks a client's books, then waits for people to take every
+// exception, and the month itself, through the states the firm chose. If nobody
+// answers it sends reminders and keeps waiting.
 func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	if err := q.Flows.Validate(); err != nil {
 		return State{}, temporal.NewNonRetryableApplicationError("these states cannot be used: "+err.Error(), badData, err)
 	}
 	r := &run{client: q.Client, flows: q.Flows, busy: true, board: recon.NewBoard(q.Flows)}
+	r.state.Month = q.Flows.Month.Start
 	if err := workflow.SetQueryHandler(ctx, StateQuery, func() (State, error) { return r.state, nil }); err != nil {
 		return State{}, err
 	}
@@ -47,16 +49,39 @@ func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	return r.state, err
 }
 
-// wait returns once nothing is left to decide, sending reminders until then.
+// wait returns once the month is done, sending reminders until then.
 func (r *run) wait(ctx workflow.Context) error {
-	settled := func() bool { return !r.busy && (len(r.state.Open) == 0 || r.failure != nil) }
+	done := func() bool { return r.failure != nil || r.flows.Month.Done(r.state.Month) }
 	for {
-		done, err := workflow.AwaitWithTimeout(ctx, remindEvery, settled)
-		if err != nil || done {
+		ready, err := workflow.AwaitWithTimeout(ctx, remindEvery, func() bool {
+			_, auto := r.automatic()
+			return !r.busy && (done() || auto)
+		})
+		if err != nil || (ready && done()) {
 			return err
 		}
-		if err := r.remind(ctx); err != nil {
+		if !ready {
+			if err := r.remind(ctx); err != nil {
+				return err
+			}
+			continue
+		}
+		move, _ := r.automatic()
+		r.busy = true
+		err = r.moveMonth(ctx, agent, move, "")
+		r.busy = false
+		if err != nil {
 			return err
 		}
 	}
+}
+
+// automatic returns the move the month makes by itself, once no exception is open.
+func (r *run) automatic() (string, bool) {
+	for _, m := range r.flows.Month.From(r.state.Month) {
+		if m.Auto && len(r.state.Open) == 0 {
+			return m.Name, true
+		}
+	}
+	return "", false
 }
