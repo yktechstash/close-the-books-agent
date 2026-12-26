@@ -1,29 +1,48 @@
 # Close-the-books agent
 
-A tool to check a month of books across Stripe, the bank and QuickBooks. It will list what is missing, duplicated or wrong, and draft a fix for each problem. A person will approve every change.
+Bookkeepers close each month by proving that the books match what really happened. This agent does the checking for clients who take payments through Stripe. It follows the Stripe money through QuickBooks and the bank statement, lists the differences, and drafts a fix where one is safe. **Nothing in the books changes until a person approves it.**
 
-## How it will work
+![The demo page: Fable Print Shop is $674.96 off, with fixes waiting for approval](docs/demo.png)
 
-1. Work out what the books should say, from what Stripe reports.
-2. Compare that with QuickBooks and the bank statement, using fixed rules.
-3. Explain each difference and draft a fix.
-4. Wait for a person to approve. Silence is never approval.
+> **Status:** a working demo on invented books. It does not connect to Stripe, a bank or QuickBooks yet.
 
-The same books always give the same result, because AI never decides whether two records match.
+## How it works
 
-## Status
+```mermaid
+flowchart LR
+    S[Stripe] --> E[Work out what the<br/>books should say]
+    E --> C{Compare by<br/>fixed rules}
+    Q[QuickBooks] --> C
+    B[Bank statement] --> C
+    C -->|proven| M[Match]
+    C -->|not due yet| T[In transit]
+    C -->|not proven| X[Exception, with a<br/>fix if one is safe]
+    X --> P[A person approves<br/>or dismisses]
+    P -->|check again| C
+```
 
-Early development. It runs from end to end on invented sample books. It does not connect to Stripe, a bank or QuickBooks yet, and explanations use fixed wording rather than AI. [Assumptions](docs/assumptions.md) lists what is not settled yet, [GLOSSARY.md](GLOSSARY.md) defines the terms, and [docs/adr](docs/adr) records the main decisions.
+For example, a customer pays $398.58 and Stripe keeps a fee of $11.86. The books show one sale of $386.72, which is what was left. The total looks right, but sales and fees are both too low. The agent spots this and offers to record the full sale and the fee.
+
+## What it will not do
+
+- **Guess.** Two records match only when the amount is exactly the same and a second proof agrees: the same reference, or a date within 3 days when only one record fits.
+- **Let AI decide.** Fixed rules find the differences and draft the fixes, so the same books always give the same result. No AI is used today. The plan is to use it only to word the explanations.
+- **Risk counting money twice.** When the books might already hold the money, it reports the problem without a fix.
+- **Take silence as a yes.** An unanswered exception stays open. A reminder is logged every 3 days, but sending it to someone is not built yet.
 
 ## Try it
 
-Check the sample books and print what is wrong:
+You need Go. The sample firm has three clients: one clean, one slightly off and one badly off.
 
 ```sh
-go run ./cmd/closebooks
+go run ./cmd/closebooks          # print what is wrong with the sample books
+go run ./cmd/demo > demo.html    # make the page shown above, then open it in a browser
+go test ./...
 ```
 
-Run a month end on Temporal, using the [Temporal CLI](https://docs.temporal.io/cli):
+### Run it on Temporal
+
+This runs each month end as a workflow that waits for your decision. It needs the [Temporal CLI](https://docs.temporal.io/cli).
 
 ```sh
 temporal server start-dev   # in one terminal
@@ -36,12 +55,11 @@ temporal workflow update execute -w $W --name decide \
 temporal workflow result -w $W
 ```
 
-The query lists the open exceptions and their IDs. An ID changes when the details behind it change, so an approval never applies to something you have not seen.
+The query lists the open exceptions and their IDs. The sample books live in the worker's memory, but Temporal remembers the decisions. To start over, restart both the worker and the server.
 
-The sample books live in the worker's memory, but Temporal remembers the decisions. To start over, restart both the worker and the server.
+## Read more
 
-## Develop
-
-```sh
-go test ./...
-```
+- [Architecture](docs/architecture.md): how the code fits together, and what keeps it safe
+- [Glossary](GLOSSARY.md): what each term means
+- [Decisions](docs/adr): why Temporal, why these three sources, and why amounts are stored in micros
+- [Assumptions](docs/assumptions.md): choices that could still change
