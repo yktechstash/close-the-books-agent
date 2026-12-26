@@ -82,7 +82,7 @@ func (r *run) lastMover(id string) string {
 	if id != "" {
 		return ""
 	}
-	// The month has only moved by itself, so what counts is who settled the last problem.
+	// The month has only moved by itself, so what counts is who last moved a problem.
 	for _, e := range slices.Backward(r.state.Audit) {
 		if e.By != agent && e.From != e.To {
 			return e.By
