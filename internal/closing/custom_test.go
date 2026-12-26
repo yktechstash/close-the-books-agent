@@ -85,6 +85,19 @@ func TestTwoPeopleCanAlwaysFinish(t *testing.T) {
 	require.Equal(t, "Closed", h.state().Month)
 }
 
+// When the month submits itself, whoever settled the last problem cannot sign it off.
+func TestAutomaticSubmitStillNeedsAnotherPerson(t *testing.T) {
+	h := newHarness(t)
+	q := standard(t, messy)
+	q.Flows.Month = partnerReview(t, messy).Flows.Month
+	q.Flows.Month.Moves = slices.Clone(q.Flows.Month.Moves[:2])
+	q.Flows.Month.Moves[0].Auto = true
+	h.play([]step{{"Asha", "approve", true}, {"Asha", "dismiss", true}, {"Asha", "sign off", false}, {"Omar", "sign off", true}})
+	h.ExecuteWorkflow(CloseMonth, q)
+	require.NoError(t, h.GetWorkflowError())
+	require.Equal(t, "Closed", h.state().Month)
+}
+
 // Books edited after the last check must not slip through a sign-off.
 func TestSignOffChecksTheBooksAgain(t *testing.T) {
 	h := newHarness(t)
