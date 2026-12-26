@@ -1,0 +1,89 @@
+# Architecture
+
+The code has two halves. The **check** is plain Go: it takes a month of records and returns a report, with no network, clock or AI. The **month end** is a Temporal workflow around it, which waits for a person and applies what they approve.
+
+## The parts
+
+```mermaid
+flowchart TD
+    subgraph commands [Commands]
+        CB[cmd/closebooks<br/>prints the report]
+        DM[cmd/demo<br/>writes the web page]
+        WK[cmd/worker<br/>runs on Temporal]
+    end
+    WK --> CL[closing<br/>workflow, decisions, audit trail]
+    CL --> LG[ledger<br/>holds the books, applies fixes]
+    CL --> EX[explain<br/>plain wording]
+    LG --> CH[check<br/>expected entries, matching, exceptions]
+    EX --> CH
+    CB --> CH
+    DM --> CH
+    CH --> BK[books and money<br/>record types, exact amounts]
+```
+
+An arrow means "uses". Minor links are left out. The `sample` package, also left out, supplies the invented books to all three commands.
+
+## One check
+
+[`check.Run`](../internal/check/report.go) does this in order:
+
+1. **Verify.** Stop if the Stripe data is incomplete, such as a payout that does not equal the items inside it.
+2. **Expect.** Turn each Stripe sale, refund, dispute, fee and payout into the entry the books should hold.
+3. **Match.** Pair entries of the same kind and exact amount, first by reference, then by a date within 3 days if only one record fits.
+4. **Classify.** Put everything left over into exactly one exception. Their effects add up to the whole difference, so nothing is hidden.
+5. **Follow the payouts.** Look for each one on the bank statement. One that is due near the month end counts as in transit, not lost.
+
+| Exception | What it means | Proposed fix |
+|---|---|---|
+| `duplicate` | Entered again after it was already matched | Remove the extra entry |
+| `after_fees` | A sale entered as what was left after the fee | Record the full sale and the fee |
+| `wrong_amount` | Right reference, wrong amount | Replace the entry |
+| `missing` | In Stripe but not in the books | Add the entry |
+| `unclear` | May belong together, without proof | None |
+| `unexpected` | In the books but not in Stripe | None |
+| `not_received` | A payout the bank never got | None |
+| `unknown_deposit` | A Stripe deposit that no payout explains | None |
+
+A fix that adds an entry is also held back while the books might already hold that money somewhere else. This is cautious, so some problems are listed without a fix.
+
+## One month end
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant W as Workflow (Temporal)
+    participant L as Activities and ledger
+    W->>L: Check the books
+    L-->>W: Report with exceptions
+    loop Until no exception is open
+        Note over W: Waits, and logs a reminder every 3 days
+        P->>W: Decide: name, fixes to approve, others to dismiss
+        W->>W: Refuse a bad decision
+        W->>L: Apply each approved fix
+        W->>W: Write each result to the audit trail
+        W->>L: Check the books again
+        W-->>P: What happened to each exception
+    end
+```
+
+The workflow lives in [`closing`](../internal/closing/closing.go). Temporal saves each step, so a wait survives a restart of the worker.
+
+## What keeps it safe
+
+| Risk | What prevents it |
+|---|---|
+| Approving something that has since changed | An exception's ID includes a hash of its details. The ledger checks the books again and refuses an ID that is no longer there. |
+| Applying a fix twice after a lost reply | Each approval has its own key, and the ledger ignores a key it has already applied. |
+| Two decisions at once | A decision is refused while another is being carried out. |
+| Nobody knowing who decided | A decision needs a name, and dismissing an exception also needs a note. |
+| Cancelling halfway through a decision | The decision finishes first, so the audit trail stays true. |
+| Rounding errors | Amounts are whole numbers of micros (millionths), never floating point. |
+
+## Not built yet
+
+- **Connections.** `closing` reaches the books through a small `Ledger` interface with two methods, `Load` and `Apply`. Today only the in-memory sample ledger implements it. Stripe, bank file and QuickBooks connections would go behind it.
+- **Storage.** The sample books and the record of applied fixes are lost when the worker stops.
+- **Reminders and sign-in.** Reminders are only logged. The name on a decision is typed in, and nothing proves who typed it.
+- **Other money.** Only the QuickBooks account that holds Stripe money is checked, and only bank lines that mention Stripe.
+- **AI wording.** Explanations use fixed sentences.
+- **A replay test.** Nothing checks yet that a workflow already running would survive a change to its code.
