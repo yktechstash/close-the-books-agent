@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/looplab/fsm"
 )
@@ -126,4 +128,32 @@ func (f Flow) Find(state, move string) (Move, bool) {
 // Done reports whether a state is an end.
 func (f Flow) Done(state string) bool {
 	return slices.Contains(f.States, State{Name: state, Done: true})
+}
+
+// Diagram draws the flow in Mermaid, which GitHub and many other tools can show.
+// Results of the check are drawn from the start only, though they apply anywhere.
+func (f Flow) Diagram() string {
+	id := func(name string) string {
+		return fmt.Sprintf("s%d", slices.IndexFunc(f.States, func(s State) bool { return s.Name == name }))
+	}
+	var b strings.Builder
+	b.WriteString("stateDiagram-v2\n")
+	for _, s := range f.States {
+		fmt.Fprintf(&b, "    state \"%s\" as %s\n", s.Name, id(s.Name))
+	}
+	fmt.Fprintf(&b, "    [*] --> %s\n", id(f.Start))
+	for _, found := range slices.Sorted(maps.Keys(f.OnCheck)) {
+		fmt.Fprintf(&b, "    %s --> %s: %s\n", id(f.Start), id(f.OnCheck[found]), found)
+	}
+	for _, m := range f.Moves {
+		for _, from := range m.From {
+			fmt.Fprintf(&b, "    %s --> %s: %s\n", id(from), id(m.To), m.Name)
+		}
+	}
+	for _, s := range f.States {
+		if s.Done {
+			fmt.Fprintf(&b, "    %s --> [*]\n", id(s.Name))
+		}
+	}
+	return b.String()
 }

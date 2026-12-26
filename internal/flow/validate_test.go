@@ -40,3 +40,27 @@ func TestUnsafeRecordFlowsAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestUnsafeMonthFlowsAreRefused(t *testing.T) {
+	move := func(name, from, to string) Move { return Move{Name: name, From: []string{from}, To: to} }
+	month := func() Flow {
+		return Flow{Start: "Review", States: []State{{Name: "Review"}, {Name: "Sign-off"}, {Name: "Closed", Done: true}},
+			Moves: []Move{move("submit", "Review", "Sign-off"), move("sign", "Sign-off", "Closed"), move("return", "Sign-off", "Review")}}
+	}
+	if err := month().ValidateMonth(); err != nil {
+		t.Fatalf("a safe flow was refused: %v", err)
+	}
+	for want, change := range map[string]func(*Flow){
+		"no move can lead back to it": func(f *Flow) { f.Moves[0].Auto = true },
+		"cannot need anything":        func(f *Flow) { f.Moves[1].Auto, f.Moves[1].Needs = true, []Need{Note} },
+		"which has no fix":            func(f *Flow) { f.Moves[1].Does = ApplyFix },
+		"the month end is over":       func(f *Flow) { f.Moves[2].From = []string{"Closed"} },
+		"more than one automatic":     func(f *Flow) { f.Moves[1].Auto, f.Moves[2].Auto = true, true },
+	} {
+		f := month()
+		change(&f)
+		if err := f.ValidateMonth(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want a refusal with %q, got %v", want, err)
+		}
+	}
+}

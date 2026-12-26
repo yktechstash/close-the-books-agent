@@ -58,6 +58,43 @@ func (f Flow) ValidateRecords(settles, raises []string) error {
 	return errors.Join(append(errs, f.canFinish(func(m Move) bool { return !m.Requires(Fix) }))...)
 }
 
+// ValidateMonth checks a flow for the month end itself.
+func (f Flow) ValidateMonth() error {
+	errs := []error{f.validate()}
+	for _, s := range f.States {
+		if s.Done && len(f.From(s.Name)) > 0 {
+			errs = append(errs, fmt.Errorf("no move can lead out of %q, because the month end is over", s.Name))
+		}
+		automatic := 0
+		for _, m := range f.From(s.Name) {
+			if m.Auto {
+				automatic++
+			}
+		}
+		if automatic > 1 {
+			errs = append(errs, fmt.Errorf("%q has more than one automatic move", s.Name))
+		}
+		if automatic > 0 && f.reachable(s.Name, all, false)[s.Name] {
+			errs = append(errs, fmt.Errorf("%q has an automatic move, so no move can lead back to it", s.Name))
+		}
+	}
+	if len(f.OnCheck) > 0 {
+		errs = append(errs, errors.New("on_check belongs to records, not to the month"))
+	}
+	for _, m := range f.Moves {
+		if m.Requires(AnotherPerson) && slices.Contains(m.From, f.Start) {
+			errs = append(errs, fmt.Errorf("%q needs another person, but nobody has acted yet in %q", m.Name, f.Start))
+		}
+		if m.Does != "" || m.Requires(Fix) {
+			errs = append(errs, fmt.Errorf("%q belongs to the month, which has no fix", m.Name))
+		}
+		if m.Auto && len(m.Needs) > 0 {
+			errs = append(errs, fmt.Errorf("%q is automatic, so it cannot need anything", m.Name))
+		}
+	}
+	return errors.Join(append(errs, f.canFinish(all))...)
+}
+
 // validate checks what every flow needs: known names, no ambiguity and no dead ends.
 func (f Flow) validate() error {
 	var errs []error

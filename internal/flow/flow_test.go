@@ -1,6 +1,9 @@
 package flow
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 var simple = Flow{
 	Start: "New",
@@ -38,6 +41,15 @@ func TestCheckMovesARecordFromAnyState(t *testing.T) {
 	} {
 		if got, err := simple.Check(c[0], c[1]); got != c[2] || err != nil {
 			t.Errorf("%s when %s: got %q, %v", c[1], c[0], got, err)
+		}
+	}
+}
+
+func TestDiagram(t *testing.T) {
+	got := simple.Diagram()
+	for _, want := range []string{`state "Open" as s1`, "[*] --> s0", "s0 --> s4: matched", "s1 --> s2: approve", "s2 --> [*]"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the diagram does not contain %q:\n%s", want, got)
 		}
 	}
 }
