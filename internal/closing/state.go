@@ -3,9 +3,17 @@ package closing
 import (
 	"time"
 
+	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/explain"
 )
+
+// Request starts a month end. It carries the firm's states, so a month end that
+// is under way keeps the ones it started with when the firm changes its file.
+type Request struct {
+	Client string    `json:"client"`
+	Flows  flows.Set `json:"flows"`
+}
 
 // Decision is one person's answer to some of the open exceptions. Several fixes
 // can be approved together, and each one gets its own line in the audit trail.
@@ -39,6 +47,7 @@ type State struct {
 }
 
 type run struct {
+	flows     flows.Set
 	client    string
 	state     State
 	busy      bool  // checking the books or carrying out a decision

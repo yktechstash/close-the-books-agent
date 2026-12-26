@@ -28,7 +28,7 @@ func TestBadDecisionsAreRefused(t *testing.T) {
 		require.Empty(t, h.state().Audit)
 		h.CancelWorkflow()
 	}, 24*time.Hour)
-	h.ExecuteWorkflow(CloseMonth, messy)
+	h.ExecuteWorkflow(CloseMonth, standard(t, messy))
 }
 
 func TestOnlyOneDecisionAtATime(t *testing.T) {
@@ -43,7 +43,7 @@ func TestOnlyOneDecisionAtATime(t *testing.T) {
 		require.Len(t, h.state().Audit, 1)
 		h.CancelWorkflow()
 	}, 2*time.Hour)
-	h.ExecuteWorkflow(CloseMonth, messy)
+	h.ExecuteWorkflow(CloseMonth, standard(t, messy))
 }
 
 // If someone edits the books after the check, the approved fix must not be forced in.
@@ -63,7 +63,7 @@ func TestStaleFixIsNotApplied(t *testing.T) {
 		require.Len(t, s.Open, 7, "the duplicate is gone, because it was removed by hand")
 		h.CancelWorkflow()
 	}, 2*time.Hour)
-	h.ExecuteWorkflow(CloseMonth, messy)
+	h.ExecuteWorkflow(CloseMonth, standard(t, messy))
 }
 
 // Cancelling while a reminder is being sent must not cut off a decision under way.
@@ -77,7 +77,7 @@ func TestCancellingFinishesTheDecision(t *testing.T) {
 		return Decision{By: "Asha", Approve: fixable[:1]}
 	})
 	h.RegisterDelayedCallback(h.CancelWorkflow, remindEvery+time.Hour)
-	h.ExecuteWorkflow(CloseMonth, messy)
+	h.ExecuteWorkflow(CloseMonth, standard(t, messy))
 	require.Error(t, h.GetWorkflowError())
 	audit := h.state().Audit
 	require.Equal(t, "approved", audit[len(audit)-1].Action)
@@ -86,6 +86,6 @@ func TestCancellingFinishesTheDecision(t *testing.T) {
 // A client the ledger does not know must fail at once instead of retrying forever.
 func TestUnknownClientFails(t *testing.T) {
 	h := newHarness(t)
-	h.ExecuteWorkflow(CloseMonth, "nobody")
+	h.ExecuteWorkflow(CloseMonth, standard(t, "nobody"))
 	require.ErrorContains(t, h.GetWorkflowError(), "no books for this client")
 }
