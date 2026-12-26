@@ -3,6 +3,7 @@ module github.com/yktechstash/close-the-books-agent
 go 1.26.0
 
 require (
+	github.com/looplab/fsm v1.0.4
 	github.com/stretchr/testify v1.12.1
 	go.temporal.io/sdk v1.53.0
 )
