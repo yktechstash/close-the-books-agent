@@ -31,7 +31,7 @@ go run ./cmd/worker my-firm.json    # run month ends with it
 | `states` | flow | Names in your own words. `"done": true` means settled. |
 | `on_check` | books, bank | The state each result leads to. `matched`, `removed` and `exception` are required, and `in_transit` too for the bank. Add a [type of exception](architecture.md#one-check), such as `duplicate`, to give it its own state. |
 | `moves` | flow | Each has a `name`, the states it can start `from`, and the state it leads `to` |
-| `needs` | move | `note` for a written reason, `fix` for a problem that has a proposed fix, `another_person` for someone other than whoever made the last move |
+| `needs` | move | `note` for a written reason, `fix` for a problem that has a proposed fix, `another_person` for someone other than whoever made the last move. If the month has only moved by itself, that is whoever settled the last problem. |
 | `does` | books move | `apply_fix` changes the books |
 | `auto` | month move | The move happens by itself once every problem is settled |
 
