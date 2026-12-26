@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/yktechstash/close-the-books-agent/internal/flow"
 )
 
 // agent is the name the audit trail uses for what happens without a person.
@@ -15,27 +17,60 @@ func (r *run) validate(d Decision) error {
 	if r.busy {
 		return errors.New("the books are being checked, so look at the new state and try again")
 	}
-	if strings.TrimSpace(d.By) == "" {
+	if strings.TrimSpace(d.By) == "" || same(d.By, agent) {
 		return errors.New("a decision needs the name of the person making it")
 	}
-	if len(d.Dismiss) > 0 && strings.TrimSpace(d.Note) == "" {
-		return errors.New("dismissing an exception needs a note")
-	}
-	ids := slices.Concat(d.Approve, d.Dismiss)
-	if len(ids) == 0 {
+	if len(d.On) == 0 {
 		return errors.New("the decision does not name any exception")
 	}
-	for i, id := range ids {
-		if slices.Contains(ids[:i], id) {
+	for i, id := range d.On {
+		if slices.Contains(d.On[:i], id) {
 			return fmt.Errorf("%s is listed twice", id)
 		}
-		at := slices.IndexFunc(r.state.Open, func(item Item) bool { return item.ID == id })
-		if at < 0 {
+		item, ok := r.find(id)
+		if !ok {
 			return fmt.Errorf("%s is not open, or has changed since you saw it", id)
 		}
-		if i < len(d.Approve) && r.state.Open[at].Fix == nil {
-			return fmt.Errorf("%s has no proposed fix to approve", id)
+		f := r.flows.For(item.Type)
+		if err := r.allowed(d, f, item.State, id); err != nil {
+			return fmt.Errorf("%s: %w", id, err)
+		}
+		if m, _ := f.Find(item.State, d.Move); m.Requires(flow.Fix) && item.Fix == nil {
+			return fmt.Errorf("%s has no proposed fix, so %q is not possible", id, d.Move)
 		}
 	}
 	return nil
+}
+
+// allowed checks a decision against the flow and what the move needs.
+func (r *run) allowed(d Decision, f flow.Flow, state, id string) error {
+	if _, err := f.Fire(state, d.Move); err != nil {
+		return err
+	}
+	m, ok := f.Find(state, d.Move)
+	if !ok {
+		return fmt.Errorf("the flow has no move %q", d.Move)
+	}
+	if m.Requires(flow.Note) && strings.TrimSpace(d.Note) == "" {
+		return fmt.Errorf("%q needs a note", d.Move)
+	}
+	if m.Requires(flow.AnotherPerson) && same(r.lastMover(id), d.By) {
+		return fmt.Errorf("%q needs another person, because %s made the last move", d.Move, d.By)
+	}
+	return nil
+}
+
+// lastMover returns the last person who moved an exception. Looking further back could leave a firm of two with nobody to approve.
+func (r *run) lastMover(id string) string {
+	for _, e := range slices.Backward(r.state.Audit) {
+		if e.By != agent && e.Exception == id && e.From != e.To {
+			return e.By
+		}
+	}
+	return ""
+}
+
+// same compares two names the way a person would.
+func same(a, b string) bool {
+	return strings.EqualFold(strings.Join(strings.Fields(a), " "), strings.Join(strings.Fields(b), " "))
 }

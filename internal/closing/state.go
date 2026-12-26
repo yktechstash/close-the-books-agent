@@ -1,11 +1,14 @@
 package closing
 
 import (
+	"slices"
 	"time"
 
 	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/explain"
+	"github.com/yktechstash/close-the-books-agent/internal/flow"
+	"github.com/yktechstash/close-the-books-agent/internal/recon"
 )
 
 // Request starts a month end. It carries the firm's states, so a month end that
@@ -15,42 +18,87 @@ type Request struct {
 	Flows  flows.Set `json:"flows"`
 }
 
-// Decision is one person's answer to some of the open exceptions. Several fixes
-// can be approved together, and each one gets its own line in the audit trail.
+// Decision is one person's move, for some of the exceptions. Each one
+// gets its own line in the audit trail.
 type Decision struct {
-	By      string   `json:"by"`
-	Approve []string `json:"approve"` // apply the proposed fix
-	Dismiss []string `json:"dismiss"` // leave the books as they are
-	Note    string   `json:"note"`    // required when dismissing
+	By   string   `json:"by"`
+	Move string   `json:"move"` // a move from the firm's flow, such as "approve"
+	On   []string `json:"on"`   // exception IDs
+	Note string   `json:"note"`
 }
 
-// Event is one line of the audit trail.
+// Event is one line of the audit trail. From and To are equal when a move was
+// not carried out.
 type Event struct {
 	At        time.Time `json:"at"`
 	By        string    `json:"by"`
 	Action    string    `json:"action"`
 	Exception string    `json:"exception,omitempty"`
+	Record    string    `json:"record,omitempty"` // set when a check moved one record
+	From      string    `json:"from,omitempty"`
+	To        string    `json:"to,omitempty"`
 	Note      string    `json:"note,omitempty"`
 }
 
-// Item is an exception waiting for a person, in words they can act on.
+// Item is an exception, in words a person can act on, and where it stands.
 type Item struct {
 	check.Exception
 	Explanation explain.Explanation `json:"explanation"`
+	State       string              `json:"state"`
+	Moves       []string            `json:"moves"` // what a person can do next
 }
 
 // State is where the month end stands.
 type State struct {
-	Report check.Report `json:"report"`
-	Open   []Item       `json:"open"`
-	Audit  []Event      `json:"audit"`
+	Report  check.Report   `json:"report"`
+	Records []recon.Record `json:"records"` // every line being reconciled, and its state
+	Open    []Item         `json:"open"`
+	Settled []Item         `json:"settled"` // done without a fix, such as dismissed
+	Audit   []Event        `json:"audit"`
 }
 
 type run struct {
-	flows     flows.Set
-	client    string
-	state     State
-	busy      bool  // checking the books or carrying out a decision
-	failure   error // stops the month end
-	dismissed map[string]bool
+	client  string
+	flows   flows.Set
+	state   State
+	busy    bool         // checking the books or carrying out a decision
+	failure error        // stops the month end
+	board   *recon.Board // the state of every record
+}
+
+// refresh sorts the exceptions into open and settled, each with its next moves.
+func (r *run) refresh() {
+	r.state.Open, r.state.Settled = nil, nil
+	for _, e := range r.state.Report.Exceptions {
+		f := r.flows.For(e.Type)
+		at := r.board.State(e.ID)
+		item := Item{e, explain.Plain(e), at, names(f.From(at), e.Fix != nil)}
+		if f.Done(at) {
+			r.state.Settled = append(r.state.Settled, item)
+		} else {
+			r.state.Open = append(r.state.Open, item)
+		}
+	}
+	r.state.Records = slices.Clone(r.board.Records)
+}
+
+// names lists the moves a person can make. Some need an exception with a fix.
+func names(moves []flow.Move, hasFix bool) []string {
+	var out []string
+	for _, m := range moves {
+		if !m.Auto && (hasFix || !m.Requires(flow.Fix)) {
+			out = append(out, m.Name)
+		}
+	}
+	return out
+}
+
+// find returns an exception by its ID, open or settled.
+func (r *run) find(id string) (Item, bool) {
+	for _, item := range slices.Concat(r.state.Open, r.state.Settled) {
+		if item.ID == id {
+			return item, true
+		}
+	}
+	return Item{}, false
 }
