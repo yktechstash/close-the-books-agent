@@ -10,12 +10,17 @@ flowchart TD
         CB[cmd/closebooks<br/>prints the report]
         DM[cmd/demo<br/>writes the web page]
         WK[cmd/worker<br/>runs on Temporal]
+        FC[cmd/flows<br/>draws a firm's states]
     end
     WK --> CL[closing<br/>workflow, decisions, audit trail]
+    CL --> RC[recon<br/>the state of every record]
+    RC --> FL[flows and flow<br/>the firm's states, on looplab/fsm]
     CL --> LG[ledger<br/>holds the books, applies fixes]
     CL --> EX[explain<br/>plain wording]
+    FC --> FL
     LG --> CH[check<br/>expected entries, matching, exceptions]
     EX --> CH
+    RC --> CH
     CB --> CH
     DM --> CH
     CH --> BK[books and money<br/>record types, exact amounts]
@@ -55,16 +60,18 @@ sequenceDiagram
     participant L as Activities and ledger
     W->>L: Check the books
     L-->>W: Report with exceptions
-    loop Until no exception is open
+    loop Until the month is done
         Note over W: Waits, and logs a reminder every 3 days
-        P->>W: Decide: name, fixes to approve, others to dismiss
-        W->>W: Refuse a bad decision
-        W->>L: Apply each approved fix
+        P->>W: Decide: name, move, exceptions, note
+        W->>W: Refuse a move the flow does not allow
+        W->>L: Apply a fix, if the move does that
         W->>W: Write each result to the audit trail
-        W->>L: Check the books again
+        W->>L: Check the books again, which moves each changed record
         W-->>P: What happened to each exception
     end
 ```
+
+The states and moves come from the firm's [flows](states.md). Every record has its own state machine, and so does the month. The check moves a record when it finds something new about it, and a person moves all the records behind an exception together. With the default flow, the month closes by itself once no exception is open.
 
 The workflow lives in [`closing`](../internal/closing/closing.go). Temporal saves each step, so a wait survives a restart of the worker.
 
@@ -75,13 +82,16 @@ The workflow lives in [`closing`](../internal/closing/closing.go). Temporal save
 | Approving something that has since changed | An exception's ID includes a hash of its details. The ledger checks the books again and refuses an ID that is no longer there. |
 | Applying a fix twice after a lost reply | Each approval has its own key, and the ledger ignores a key it has already applied. |
 | Two decisions at once | A decision is refused while another is being carried out. |
-| Nobody knowing who decided | A decision needs a name, and dismissing an exception also needs a note. |
+| Nobody knowing who decided | A decision needs a name, and finishing an exception without a fix also needs a note. |
+| A firm's own states removing the approval | A file that breaks a safety rule is refused, by the command and again when the month end starts. |
+| Closing on books that have just changed | The books are checked again before the month can finish. |
 | Cancelling halfway through a decision | The decision finishes first, so the audit trail stays true. |
 | Rounding errors | Amounts are whole numbers of micros (millionths), never floating point. |
 
 ## Not built yet
 
 - **Connections.** `closing` reaches the books through a small `Ledger` interface with two methods, `Load` and `Apply`. Today only the in-memory sample ledger implements it. Stripe, bank file and QuickBooks connections would go behind it.
+- **Large months.** The report and every record travel inside the workflow, and Temporal limits that to about 2 MB. A month with many thousands of records needs them stored outside it.
 - **Storage.** The sample books and the record of applied fixes are lost when the worker stops.
 - **Reminders and sign-in.** Reminders are only logged. The name on a decision is typed in, and nothing proves who typed it.
 - **Other money.** Only the QuickBooks account that holds Stripe money is checked, and only bank lines that mention Stripe.

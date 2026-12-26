@@ -30,6 +30,34 @@ For example, a customer pays $398.58 and Stripe keeps a fee of $11.86. The books
 - **Risk counting money twice.** When the books might already hold the money, it reports the problem without a fix.
 - **Take silence as a yes.** An unanswered exception stays open. A reminder is logged every 3 days, but sending it to someone is not built yet.
 
+## Every record has a state
+
+The reconciliation runs on a state machine, so you can always see where each record stands and how it got there. A matched pair, such as a Stripe sale and its QuickBooks entry, counts as one record. Every firm works differently, so a firm lists its own states in a file. This example asks the client about unclear records and has a second person approve each fix. These are its main states:
+
+```mermaid
+stateDiagram-v2
+    state "To check" as s0
+    state "Matched" as s1
+    state "Open" as s2
+    state "Waiting for client" as s3
+    state "Waiting for partner" as s4
+    state "Fix applied" as s5
+    state "Dismissed" as s6
+    [*] --> s0
+    s0 --> s1: matched
+    s0 --> s2: problem
+    s0 --> s3: unclear
+    s2 --> s3: ask client
+    s3 --> s2: client replied
+    s2 --> s4: propose fix
+    s4 --> s5: approve, by another person
+    s4 --> s2: send back
+    s2 --> s6: dismiss
+    s5 --> s1: next check confirms it
+```
+
+The bank side and the month end have state machines of their own. A file that would remove the approval or the audit trail is refused. See [how to write one](docs/states.md).
+
 ## Try it
 
 You need Go. The sample firm has three clients: one clean, one slightly off and one badly off.
@@ -37,12 +65,13 @@ You need Go. The sample firm has three clients: one clean, one slightly off and 
 ```sh
 go run ./cmd/closebooks          # print what is wrong with the sample books
 go run ./cmd/demo > demo.html    # make the page shown above, then open it in a browser
+go run ./cmd/flows flows/partner-review.json    # check a firm's states and draw them
 go test ./...
 ```
 
 ### Run it on Temporal
 
-This runs each month end as a workflow that waits for your decision. It needs the [Temporal CLI](https://docs.temporal.io/cli).
+This runs each month end as a workflow that waits for your decision. It uses the default states and needs the [Temporal CLI](https://docs.temporal.io/cli).
 
 ```sh
 temporal server start-dev   # in one terminal
@@ -55,10 +84,11 @@ temporal workflow update execute -w $W --name decide \
 temporal workflow result -w $W
 ```
 
-The query lists the open exceptions and their IDs. The sample books live in the worker's memory, but Temporal remembers the decisions. To start over, restart both the worker and the server.
+The query lists the open exceptions, their IDs and the moves you can make. The sample books live in the worker's memory, but Temporal remembers the decisions. To start over, restart both the worker and the server.
 
 ## Read more
 
+- [States](docs/states.md): how a firm writes its own, with an example
 - [Architecture](docs/architecture.md): how the code fits together, and what keeps it safe
 - [Glossary](GLOSSARY.md): what each term means
 - [Decisions](docs/adr): why Temporal, why these three sources, and why amounts are stored in micros
