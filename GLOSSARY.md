@@ -31,6 +31,26 @@ _Avoid_: Error, alert
 Money that Stripe still holds, or has sent but the bank has not received yet.
 _Avoid_: Pending, missing
 
+**Record**:
+One line being reconciled, from Stripe, QuickBooks or the bank statement. A matched pair counts as one.
+_Avoid_: Item, transaction
+
+**Flow**:
+The states and moves a **Firm** has chosen for its **Records** or its month ends.
+_Avoid_: Pipeline, process
+
+**State**:
+Where a **Record** or a month end stands. The **Firm** names it.
+_Avoid_: Status, stage
+
+**Move**:
+A step from one **State** to another, made by a person or by the check.
+_Avoid_: Transition, event
+
+**Settled**:
+In a **State** where nothing more has to happen.
+_Avoid_: Resolved, closed
+
 **Proposed fix**:
 A change to the books that is waiting for approval.
 _Avoid_: Correction
