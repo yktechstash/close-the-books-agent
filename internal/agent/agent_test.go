@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -15,12 +16,16 @@ import (
 // desk is a month end with one problem, until someone settles it.
 type desk struct {
 	settled, over bool
+	broken        bool
 	looks         int
 	told          []News
 }
 
 func (d *desk) Look(context.Context, string) (Sight, error) {
 	d.looks++
+	if d.broken {
+		return Sight{}, errors.New("the database is away")
+	}
 	if d.settled {
 		return Sight{Over: d.over}, nil
 	}
@@ -36,6 +41,11 @@ func TestItWaitsForAPersonAndThenGoesOnByItself(t *testing.T) {
 	env := (&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment()
 	d := &desk{}
 	env.RegisterActivity(&Activities{Desk: d})
+	env.RegisterDelayedCallback(func() { d.broken = true }, 5*24*time.Hour)
+	env.RegisterDelayedCallback(func() {
+		require.Len(t, d.told, 1, "what it cannot see is not settled")
+		d.broken = false
+	}, 7*24*time.Hour)
 	env.RegisterDelayedCallback(func() {
 		require.GreaterOrEqual(t, d.looks, 9, "it looked every day")
 		require.Len(t, d.told, 1, "but asked once")
