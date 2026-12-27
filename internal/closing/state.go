@@ -8,6 +8,7 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/explain"
 	"github.com/yktechstash/close-the-books-agent/internal/flow"
+	"github.com/yktechstash/close-the-books-agent/internal/history"
 	"github.com/yktechstash/close-the-books-agent/internal/recon"
 	"github.com/yktechstash/close-the-books-agent/internal/signin"
 )
@@ -69,6 +70,8 @@ type run struct {
 	busy    bool         // checking the books or carrying out a decision
 	failure error        // stops the month end
 	board   *recon.Board // the state of every record
+	unsaved []history.Event
+	told    int // how many lines the history has been given
 }
 
 // refresh sorts the exceptions into open and settled, each with its next moves.
