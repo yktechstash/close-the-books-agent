@@ -35,6 +35,14 @@ func NewMemory(months ...books.Month) *Memory {
 	return l
 }
 
+// Put stores a client's month, replacing what was there.
+func (l *Memory) Put(_ context.Context, m books.Month) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.months[m.Client] = m
+	return nil
+}
+
 // Load returns a client's month as it is now.
 func (l *Memory) Load(_ context.Context, client string) (books.Month, error) {
 	l.mu.Lock()
