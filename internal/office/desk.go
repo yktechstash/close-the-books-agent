@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 
@@ -25,20 +26,41 @@ const lookPatience = 20 * time.Second
 func (o *Office) Look(ctx context.Context, name string) (agent.Sight, error) {
 	m, err := o.Month(name)
 	if err != nil {
+		return agent.Sight{Unseen: true, Over: true}, nil // no longer a client
+	}
+	id := workflowID(m)
+	if err := o.unstarted(ctx, id); err == nil {
+		// Temporal forgets old month ends. Starting one again would undo its fixes.
+		past, err := o.Ledger.Recall(ctx, name, time.Time{}, time.Now())
+		if err != nil {
+			return agent.Sight{}, err
+		}
+		if slices.ContainsFunc(past, func(e history.Event) bool { return e.Kind == history.Checked && e.Month.Equal(m.Start) }) {
+			return agent.Sight{Unseen: true, Over: true}, nil
+		}
+		set, err := flows.Default()
+		if err == nil {
+			err = o.Start(ctx, name, set, false, "agent")
+		}
+		if errors.Is(err, ErrRefused) && !errors.Is(err, errStarted) {
+			return agent.Sight{Unseen: true}, nil // for example without a bank statement, so it tries again tomorrow
+		}
+		if err != nil && !errors.Is(err, errStarted) {
+			return agent.Sight{}, err
+		}
+	} else if !errors.Is(err, errStarted) {
+		return agent.Sight{}, err
+	} else if err := o.checkAgain(ctx, id); err != nil {
 		return agent.Sight{}, err
 	}
-	set, err := flows.Default()
-	if err == nil {
-		err = o.Start(ctx, name, set, false, "agent")
-	}
-	if errors.Is(err, errStarted) {
-		err = o.checkAgain(ctx, workflowID(m))
-	}
-	if errors.Is(err, ErrRefused) {
-		return agent.Sight{}, nil // it cannot start yet, for example without a bank statement, so it tries again tomorrow
-	}
+	run, err := o.Temporal.DescribeWorkflowExecution(ctx, id, "")
 	if err != nil {
 		return agent.Sight{}, err
+	}
+	switch run.WorkflowExecutionInfo.Status {
+	case enums.WORKFLOW_EXECUTION_STATUS_RUNNING, enums.WORKFLOW_EXECUTION_STATUS_COMPLETED:
+	default: // it broke, and only a person can start over
+		return agent.Sight{Unseen: true}, nil
 	}
 	s, err := o.State(ctx, name, lookPatience)
 	if err != nil {
@@ -76,7 +98,7 @@ func (o *Office) checkAgain(ctx context.Context, id string) error {
 func (o *Office) Tell(ctx context.Context, n agent.News) error {
 	m, err := o.Month(n.Client)
 	if err != nil {
-		return err
+		return nil // no longer a client
 	}
 	var lines []history.Event
 	add := func(kind history.Kind, all []agent.Question, at func(agent.Question) time.Time) {
