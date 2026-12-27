@@ -34,16 +34,34 @@ func TestFacts(t *testing.T) {
 			[]string{"1 problem was found.", "1 problem came back.", "1 problem went away."}},
 		"started over": {[]history.Event{at(1, found, "a@1"), at(1, found, "b@1"), at(2, over, ""), at(3, checked, ""), at(3, found, "a@1")},
 			[]string{"2 problems were found.", "1 problem went away.", "The month end was started over once."}},
+		"started over and different": {[]history.Event{at(1, found, "missing:x@1", "x"), at(2, over, ""), at(3, checked, ""), at(3, found, "after_fees:y@1", "y", "x"),
+			at(4, over, ""), at(5, checked, ""), at(5, found, "missing:x@1", "x")},
+			[]string{"1 problem was found.", "2 problems changed, and are still there.", "The month end was started over 2 times."}},
+		"two become one": {[]history.Event{at(1, found, "a@1", "x"), at(1, found, "b@1", "y"), at(2, gone, "a@1", "x"), at(2, gone, "b@1", "y"), at(2, found, "c@1", "x", "y")},
+			[]string{"2 problems were found.", "1 problem changed, and is still there.", "1 problem went away."}},
 		"decided twice": {[]history.Event{at(1, history.Decided, "a@1"), at(2, history.Decided, "a@1")}, []string{"People made 2 decisions about problems."}},
 	} {
 		require.Equal(t, c.want, facts(settle(c.past)), name)
 	}
 }
 
+func TestLateCheck(t *testing.T) {
+	at := func(hour int) time.Time { return time.Date(2026, 12, 14, hour, 0, 0, 0, time.UTC) }
+	lines := settle([]history.Event{
+		{ID: "old/1", At: at(1), Kind: history.Found, Exception: "a@1"},
+		{ID: "old/over", At: at(2), Kind: history.StartedOver},
+		{ID: "old/2", At: at(3), Kind: history.Checked},
+		{ID: "new/0", At: at(4), Kind: history.Checked},
+		{ID: "new/1", At: at(4), Kind: history.Found, Exception: "a@1"},
+	})
+	require.Empty(t, facts(lines)[2:], "the old month end's last check does not close anything")
+	require.Equal(t, "1 problem was found.", facts(lines)[0])
+}
+
 func TestDifference(t *testing.T) {
 	december := time.Date(2026, 12, 1, 0, 0, 0, 0, dubai)
 	check := func(off money.Micros, open int) history.Event {
-		return history.Event{Kind: history.Checked, Month: december, Difference: off, Open: open}
+		return history.Event{At: december.AddDate(0, 0, 9), Kind: history.Checked, Month: december, Difference: off, Open: open}
 	}
 	low, high, right := check(-15_000_000, 2), check(15_000_000, 1), check(0, 0)
 	over := history.Event{Kind: history.StartedOver, Month: december}
@@ -51,17 +69,17 @@ func TestDifference(t *testing.T) {
 	november.Month = december.AddDate(0, -1, 0)
 	type events = []history.Event
 	for want, c := range map[string][2]events{
-		"went from USD 15.00 too low to USD 15.00 too high, with 1 still to decide.": {{right, low}, {high}},
-		"went from USD 15.00 too high to USD 0.00 off, with 0 still to decide.":      {nil, {high, low, right}},
-		"are USD 15.00 too low, with 2 still to decide.":                             {{low}, {right, low}},
-		"went from USD 15.00 too low to USD 15.00 too high, with 1 still to decide":  {{right}, {over, low, high}},
+		"USD 15.00 too high, with 1 still to decide. They started at USD 15.00 too low.": {{right, low}, {high}},
+		"USD 0.00 off, with 0 still to decide. They started at USD 15.00 too high.":      {nil, {high, low, right}},
+		"USD 15.00 too low, with 2 still to decide.":                                     {{low}, {right, low}},
+		"USD 15.00 too high, with 1 still to decide. They started at USD 15.00 too low":  {{right}, {over, low, high}},
 	} {
-		got := difference(c[0], c[1], "USD")
+		got := difference(c[0], c[1], "USD", dubai)
 		require.Len(t, got, 1)
-		require.Contains(t, got[0], "The books for December 2026 "+want)
+		require.Contains(t, got[0], "on 10 December, the books for December 2026 were "+want)
 	}
-	require.Len(t, difference(nil, events{november, low}, "USD"), 2, "each month by itself")
-	require.Empty(t, difference(events{low}, events{over}, "USD"), "nobody checked since")
+	require.Len(t, difference(nil, events{november, low}, "USD", dubai), 2, "each month by itself")
+	require.Empty(t, difference(events{low}, events{over}, "USD", dubai), "nobody checked since")
 }
 
 func TestMentions(t *testing.T) {
