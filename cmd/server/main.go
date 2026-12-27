@@ -38,7 +38,7 @@ func main() {
 	if one != nil {
 		more = append(more, one.pages().Add)
 	}
-	site, err := daily(web.New(shared, lock, more...), os.Getenv)
+	site, err := daily(web.New(shared, lock, more...), shared, os.Getenv)
 	if err != nil {
 		log.Fatal(err)
 	}
