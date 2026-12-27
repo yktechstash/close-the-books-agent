@@ -38,6 +38,11 @@ func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	if err != nil {
 		return r.state, err
 	}
+	err = workflow.SetUpdateHandlerWithOptions(ctx, LookUpdate, r.look,
+		workflow.UpdateHandlerOptions{Validator: r.canLook})
+	if err != nil {
+		return r.state, err
+	}
 	if err := r.check(ctx); err != nil {
 		return r.state, err
 	}
@@ -62,7 +67,8 @@ func (r *run) wait(ctx workflow.Context) error {
 	for {
 		ready, err := workflow.AwaitWithTimeout(ctx, remindEvery, func() bool {
 			_, auto := r.automatic()
-			return !r.busy && (done() || auto)
+			over := !workflow.Now(ctx).Before(r.state.Report.End) // more can still go wrong before that
+			return !r.busy && (done() || (auto && over))
 		})
 		if err != nil || (ready && done()) {
 			return err
@@ -85,7 +91,7 @@ func (r *run) wait(ctx workflow.Context) error {
 	}
 }
 
-// automatic returns the move the month makes by itself, once no exception is open.
+// automatic returns the move the month makes by itself, once it has passed and no exception is open.
 func (r *run) automatic() (string, bool) {
 	for _, m := range r.flows.Month.From(r.state.Month) {
 		if m.Auto && len(r.state.Open) == 0 {

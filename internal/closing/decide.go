@@ -37,6 +37,7 @@ func (r *run) decide(ctx workflow.Context, d Decision) ([]Event, error) {
 	if err := r.save(ctx); r.failure == nil { // even after a failure, what was done before it belongs in the history
 		r.failure = err
 	}
+	r.wake(ctx)
 	return done, r.failure
 }
 
