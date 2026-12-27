@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
+	"github.com/yktechstash/close-the-books-agent/internal/check"
 )
 
 // payout is one transfer from Stripe to the bank.
@@ -25,7 +26,7 @@ type payout struct {
 func (p payout) id() string { return p.ID }
 
 // Month returns the month with its Stripe side filled in: everything that moved
-// in the month, and everything inside the payouts that were sent or arrived in it.
+// in the month, and everything inside the payouts that were sent in it or could reach the bank in it.
 func (c *Client) Month(ctx context.Context, m books.Month) (books.Month, error) {
 	start, end := strconv.FormatInt(m.Start.Unix(), 10), strconv.FormatInt(m.End.Unix(), 10)
 	during := url.Values{"created[gte]": {start}, "created[lt]": {end}}
@@ -33,8 +34,9 @@ func (c *Client) Month(ctx context.Context, m books.Month) (books.Month, error) 
 	if err != nil {
 		return books.Month{}, err
 	}
-	// Those sent just before the month are on its bank statement.
-	earlier, err := list[payout](ctx, c, "/v1/payouts", url.Values{"created[lt]": {start}, "arrival_date[gte]": {start}})
+	// Those sent just before the month can be on its bank statement, even a few days late.
+	due := strconv.FormatInt(m.Start.AddDate(0, 0, -check.Window).Unix(), 10)
+	earlier, err := list[payout](ctx, c, "/v1/payouts", url.Values{"created[lt]": {start}, "arrival_date[gte]": {due}})
 	if err != nil {
 		return books.Month{}, err
 	}
