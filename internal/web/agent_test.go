@@ -54,4 +54,7 @@ func TestTheSiteShowsTheAgent(t *testing.T) {
 	require.Len(t, after.State.Open, 1)
 	call("GET", "/api/clients", nil, &all)
 	require.Equal(t, after.Agent.Asked, all[0].Agent.Asked)
+
+	call("POST", "/api/start", map[string]any{"client": month.Client, "steps": "default", "over": true}, &s)
+	require.Len(t, s.Agent.Asked, 2, "after starting over, its agent starts fresh")
 }

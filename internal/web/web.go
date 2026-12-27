@@ -104,7 +104,7 @@ func start(ctx context.Context, o *office.Office, q startRequest) (any, error) {
 	if err := o.Wake(ctx, q.Client); err != nil { // the month end works without its agent
 		log.Printf("%s: the agent did not wake: %v", q.Client, err)
 	}
-	return since(ctx, o, q.Client, began)
+	return since(ctx, o, q.Client, began, agentLag)
 }
 
 type decideRequest struct {
@@ -117,7 +117,7 @@ func decide(ctx context.Context, o *office.Office, q decideRequest) (any, error)
 	if err := o.Decide(ctx, q.Client, signed(ctx, q.Decision)); err != nil {
 		return nil, err
 	}
-	return since(ctx, o, q.Client, began) // the month end has woken the agent
+	return since(ctx, o, q.Client, began, agentLag) // the month end has woken the agent
 }
 
 // signed puts the member's own name and role on a decision. A browser cannot
@@ -131,13 +131,13 @@ func signed(ctx context.Context, d closing.Decision) closing.Decision {
 }
 
 func now(ctx context.Context, o *office.Office, name string) (status, error) {
-	return since(ctx, o, name, time.Time{})
+	return since(ctx, o, name, time.Time{}, 0)
 }
 
 // since waits a little until the agent has looked after a moment, so that the
 // page shows what it makes of the news.
-func since(ctx context.Context, o *office.Office, name string, began time.Time) (status, error) {
-	helper, err := o.Agent(ctx, name, began, agentLag)
+func since(ctx context.Context, o *office.Office, name string, began time.Time, lag time.Duration) (status, error) {
+	helper, err := o.Agent(ctx, name, began, lag)
 	if err != nil { // the page works without it
 		log.Printf("%s: the agent did not answer: %v", name, err)
 	}
