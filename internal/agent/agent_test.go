@@ -19,6 +19,7 @@ type desk struct {
 	broken        bool
 	looks         int
 	told          []News
+	written       []News
 }
 
 func (d *desk) Look(context.Context, string, time.Time) (Sight, error) {
@@ -34,6 +35,13 @@ func (d *desk) Look(context.Context, string, time.Time) (Sight, error) {
 
 func (d *desk) Tell(_ context.Context, n News) error {
 	d.told = append(d.told, n)
+	return nil
+}
+
+func (d *desk) Write(_ context.Context, n News) error {
+	if d.written = append(d.written, n); len(d.written) < 3 { // both tries on the first day
+		return errors.New("the mail server is away")
+	}
 	return nil
 }
 
@@ -55,6 +63,8 @@ func TestItWaitsForAPersonAndThenGoesOnByItself(t *testing.T) {
 		require.GreaterOrEqual(t, d.looks, 9, "it looked every day")
 		require.Len(t, d.told, 1, "but asked once")
 		require.Len(t, d.told[0].Asked, 1)
+		require.Len(t, d.written, 3, "the email goes out a day later, and only once")
+		require.Len(t, d.written[2].Asked, 1)
 		d.settled = true
 		env.SignalWorkflow(closing.WakeSignal, nil)
 	}, 10*24*time.Hour)

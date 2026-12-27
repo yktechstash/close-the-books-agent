@@ -18,6 +18,7 @@ func TestSend(t *testing.T) {
 		id = r.Header.Get("Idempotency-Key")
 		_ = json.NewDecoder(r.Body).Decode(&got)
 		w.WriteHeader(code)
+		_, _ = w.Write([]byte(`{"name":"validation_error","message":"only to someone@example.com"}`))
 	}))
 	defer s.Close()
 	r := Resend{Key: "k", To: "someone@example.com", URL: s.URL}
@@ -25,7 +26,7 @@ func TestSend(t *testing.T) {
 	require.Equal(t, "run/1", id)
 	require.Equal(t, []any{"someone@example.com"}, got["to"])
 	code = 403
-	require.ErrorContains(t, r.Send(t.Context(), "run/1", "Hello", "Text"), "403")
+	require.EqualError(t, r.Send(t.Context(), "run/1", "Hello", "Text"), "email: 403 Forbidden validation_error")
 }
 
 func TestSettings(t *testing.T) {

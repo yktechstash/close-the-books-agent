@@ -7,12 +7,8 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/agent"
 )
 
-// letter writes the email about what is new for people. It returns no subject if
-// nothing needs them.
+// letter writes the email about what is new for people.
 func letter(n agent.News, currency, site string) (subject, text string) {
-	if len(n.Asked) == 0 {
-		return "", ""
-	}
 	subject = n.Client + ": 1 new question"
 	if len(n.Asked) > 1 {
 		subject = fmt.Sprintf("%s: %d new questions", n.Client, len(n.Asked))
@@ -25,7 +21,7 @@ func letter(n agent.News, currency, site string) (subject, text string) {
 		}
 		fmt.Fprintf(&b, "   %s\n\n", q.Next)
 	}
-	fmt.Fprintf(&b, "Questions waiting for an answer: %d. Nothing changes until a person approves it.\n", n.Waiting)
+	b.WriteString("Nothing changes until a person approves it.\n")
 	if site != "" {
 		fmt.Fprintf(&b, "%s\n", site)
 	}

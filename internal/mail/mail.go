@@ -55,8 +55,9 @@ func (r *Resend) Send(ctx context.Context, id, subject, text string) error {
 	}
 	defer a.Body.Close()
 	if a.StatusCode/100 != 2 {
-		why, _ := io.ReadAll(io.LimitReader(a.Body, 300))
-		return fmt.Errorf("email: %s: %s", a.Status, why)
+		var why struct{ Name string } // the message can hold an address, which does not belong in a log
+		_ = json.NewDecoder(io.LimitReader(a.Body, 10_000)).Decode(&why)
+		return fmt.Errorf("email: %s %s", a.Status, why.Name)
 	}
 	return nil
 }

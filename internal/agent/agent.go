@@ -38,6 +38,9 @@ func Follow(ctx workflow.Context, q Request) error {
 	o := workflow.ActivityOptions{StartToCloseTimeout: 45 * time.Second}
 	telling := workflow.WithActivityOptions(ctx, o) // it never gives up, because history must be complete
 	o.RetryPolicy = &temporal.RetryPolicy{MaximumAttempts: 4}
+	writing := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{ // what fails goes out with the next look
+		StartToCloseTimeout: 12 * time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 2},
+	})
 	looking := workflow.WithActivityOptions(ctx, o)
 	for range looksPerRun {
 		for wake.ReceiveAsync(nil) { // this look answers all of them
@@ -58,6 +61,13 @@ func Follow(ctx workflow.Context, q Request) error {
 		if len(n.Asked)+len(n.Settled) > 0 || n.Over {
 			if err := workflow.ExecuteActivity(telling, a.Tell, n).Get(ctx, nil); err != nil {
 				return err
+			}
+		}
+		if n.Asked = s.unsent(); len(n.Asked) > 0 && !sight.Unseen {
+			if err := workflow.ExecuteActivity(writing, a.Write, n).Get(ctx, nil); err == nil {
+				for i := range s.Asked {
+					s.Asked[i].Sent = true
+				}
 			}
 		}
 		s.Busy, s.Tried, s.Unseen = false, workflow.Now(ctx), sight.Unseen
