@@ -41,7 +41,11 @@ type Part struct {
 func part(e check.Exception) Part {
 	p := Part{ID: e.ID, Title: explain.Plain(e).Title, Effect: e.Effect}
 	for _, r := range slices.Concat(e.Expected, e.Actual) {
-		p.Records = append(p.Records, r.ID)
+		id := r.ID
+		if e.Type.AtBank() {
+			id = "bank:" + id // the books can be wrong about the same payout, and that is another problem
+		}
+		p.Records = append(p.Records, id)
 	}
 	return p
 }
