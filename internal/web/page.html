@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Close the books</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--soft:light-dark(#565c63,#a3b0b2);--rule:light-dark(#d5d8da,#2b373a);--teal:light-dark(#0b5d63,#6fc6cc);--on:light-dark(#fff,#0d1416);--field:light-dark(#0b5d63,#0f3a3e);--bad:light-dark(#a3261b,#ff9d92)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header,main{padding:clamp(20px,3vw,36px) max(5vw,16px,50vw - 540px)}
+header{background:var(--field);color:#fff}
+h1,h2,.big{font-family:Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:25px;margin-top:36px}h3{font-size:17px;margin:0}
+p{margin:6px 0;max-width:68ch;overflow-wrap:anywhere}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
+button,input,select{font:inherit;min-height:44px;border-radius:4px;border:1px solid var(--teal);background:none;color:var(--teal);padding:8px 14px}
+input,select{color:var(--ink);background:var(--bg)}button{cursor:pointer}
+button:disabled{opacity:.5;cursor:progress}
+button.go{background:var(--teal);color:var(--on)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tabs button{color:#fff;border-color:#ffffff66;text-align:start}
+.tabs button[aria-pressed=true]{background:#fff;color:#0b5d63}.tabs small{display:block}
+.big{font-size:clamp(40px,8vw,72px);font-variant-numeric:tabular-nums;display:block}
+.soft{color:var(--soft);font-size:15px}.fix{color:var(--teal);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.row input{flex:1 1 220px}
+article{padding:16px 0;border-top:1px solid var(--rule);margin-top:12px}
+.tag{border:1px solid var(--rule);border-radius:4px;padding:1px 8px;font-size:14px;color:var(--soft)}
+#error{color:var(--bad);font-weight:600;min-height:1.6em;position:sticky;top:0;background:var(--bg);padding:6px 0}
+ol{padding-inline-start:24px}li{padding:4px 0;overflow-wrap:anywhere}
+@media(max-width:640px){.tabs button{padding:8px;font-size:15px}}
+</style></head><body>
+<header><h1>Close the books</h1>
+<p>Invented clients, on a live system. Your decisions are saved.</p>
+<div class="row"><label for="me">Your name</label><input id="me" maxlength="60" autocomplete="name" placeholder="Goes on every decision you make"></div>
+<div class="tabs" id="tabs"></div></header>
+<main><div id="error" role="alert"></div><div id="view" aria-live="polite">Loading.</div></main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const usd=m=>(m<0?'-':'')+'$'+(Math.abs(m)/1e6).toLocaleString('en-US',{minimumFractionDigits:2});
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+let all=[],at=0,busy=false;
+$('me').value=localStorage.getItem('me')||'';
+$('me').addEventListener('input',()=>localStorage.setItem('me',$('me').value));
+
+const status=c=>!c.state?'Not started':c.state.open?.length?`${c.state.open.length} to decide`:c.state.month;
+const start=first=>`<div class="row"><label for="steps">Steps</label><select id="steps">
+<option value="default">Simple: one person approves</option><option value="partner-review">Partner review: a second person approves</option></select>
+<button class="go" data-start>${first?'Start the month end':'Start over'}</button></div>`;
+const card=x=>{const e=x.explanation;return `<article><div class="row" style="margin:0"><h3>${esc(e.title)}</h3><span class="tag">${esc(x.state)}</span></div>
+<p>${esc(e.why)}</p>${e.proposal?`<p class="fix">${esc(e.proposal)}</p>`:'<p class="soft">There is no safe fix to propose, so a person has to find out.</p>'}
+${e.check_first?`<p class="soft">Check first: ${esc(e.check_first)}</p>`:''}
+${x.moves?.length?`<div class="row">${x.moves.map(m=>`<button data-move="${esc(m)}" data-id="${esc(x.id)}">${esc(cap(m))}</button>`).join('')}
+<input aria-label="Note" maxlength="500" placeholder="Note, such as who confirmed it"></div>`:''}</article>`};
+// Offer a move for several problems at once when it is the fix for all of them.
+const together=open=>{const g={};
+for(const x of open)if(x.fix)for(const m of x.moves||[])if(m==='approve'||m==='propose fix')(g[m]??=[]).push(x.id);
+return Object.entries(g).filter(([,ids])=>ids.length>1).map(([m,ids])=>`<button class="go" data-move="${esc(m)}" data-ids="${esc(JSON.stringify(ids))}">${esc(cap(m))}: all ${ids.length}</button>`).join('')};
+const lanes=(s,key,title)=>{const n={};
+for(const r of s.records||[])if(r.id.startsWith(key))n[r.state]=(n[r.state]||0)+1;
+return `<p><b>${title}:</b> ${Object.entries(n).map(([k,v])=>`${v} ${esc(k)}`).join(', ')}</p>`};
+const line=e=>`<li>${esc(new Date(e.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}: <b>${esc(e.by)}</b> ${esc(e.action)}${e.exception||e.record?` <span class="soft">${esc(e.exception||e.record)}</span>`:''}${e.from&&e.from!==e.to?`, ${esc(e.from)} → ${esc(e.to)}`:''}${e.note?`. ${esc(e.note)}`:''}</li>`;
+const draw=()=>{
+$('tabs').innerHTML=all.map((c,i)=>`<button data-tab="${i}" aria-pressed="${i===at}">${esc(c.client)}<small>${esc(status(c))}</small></button>`).join('');
+const c=all[at],s=c.state;
+if(!s){$('view').innerHTML=`<h2>${esc(c.client)} has not started</h2><p>The agent will compare Stripe, the bank statement and QuickBooks, and list what does not add up.</p>${start(true)}`;return}
+const open=s.open||[],settled=s.settled||[],off=s.report.difference;
+$('view').innerHTML=`<span class="big">${usd(off)}</span><p>${off?'difference between the books and Stripe':'The totals in the books agree with Stripe'}</p>
+${lanes(s,'books/','Books')}${lanes(s,'bank/','Bank')}
+<h2>Month end: ${esc(s.month)}</h2>
+${s.moves?.length?`<div class="row">${s.moves.map(m=>`<button data-move="${esc(m)}">${esc(cap(m))}</button>`).join('')}<input aria-label="Note" maxlength="500" placeholder="Note"></div>`:''}
+<h2>${open.length?'To decide':'Nothing left to decide'}</h2><div class="row">${together(open)}</div>${open.map(card).join('')}
+${settled.length?`<h2>Settled without a fix</h2>${settled.map(card).join('')}`:''}
+<h2>Audit trail</h2><ol>${(s.audit||[]).map(line).join('')}</ol>
+<h2>Start over</h2><p class="soft">This puts the books of ${esc(c.client)} back as they were and clears this audit trail.</p>${start(false)}`};
+const call=async(path,body)=>{
+busy=true;$('error').textContent='';document.querySelectorAll('main button').forEach(b=>b.disabled=true);
+try{
+const r=await fetch(path,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const out=await r.json().catch(()=>({error:'the server did not answer in time, so load the page again'}));
+if(!r.ok)throw Error(out.error||'the server refused');
+return out;
+}catch(e){$('error').textContent=cap(e.message)+'.'}
+finally{busy=false;document.querySelectorAll('main button').forEach(b=>b.disabled=false)}};
+document.addEventListener('click',async ev=>{
+const b=ev.target.closest('button');if(!b||busy)return;
+if(b.dataset.tab){at=+b.dataset.tab;$('error').textContent='';return draw()}
+const client=all[at].client,i=at;let out;
+if('start' in b.dataset)out=await call('/api/start',{client,steps:$('steps').value});
+else{
+const on=b.dataset.ids?JSON.parse(b.dataset.ids):b.dataset.id?[b.dataset.id]:[];
+out=await call('/api/decide',{client,by:$('me').value,move:b.dataset.move,on,note:b.parentElement.querySelector('input')?.value||''})}
+if(out){all[i]=out;draw()}});
+call('/api/clients').then(out=>{if(out){all=out;draw()}else $('view').textContent='The month ends could not be loaded.'});
+}
+</script></body></html>
