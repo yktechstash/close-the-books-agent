@@ -6,10 +6,12 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"go.temporal.io/sdk/client"
@@ -17,11 +19,12 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/ledger"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
 	"github.com/yktechstash/close-the-books-agent/internal/sample"
+	"github.com/yktechstash/close-the-books-agent/internal/signin"
 	"github.com/yktechstash/close-the-books-agent/internal/web"
 )
 
 func main() {
-	lock, err := web.Password(os.Getenv("SITE_PASSWORD"))
+	lock, err := lock()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -31,6 +34,28 @@ func main() {
 	}
 	s := &http.Server{Addr: ":" + port, Handler: web.New(office.Share(open), lock), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(s.ListenAndServe())
+}
+
+// lock uses Google sign-in once it is set up, and one shared password until then.
+func lock() (web.Lock, error) {
+	id := os.Getenv("GOOGLE_CLIENT_ID")
+	if id == "" {
+		return web.Password(os.Getenv("SITE_PASSWORD"))
+	}
+	members, err := signin.ParseMembers(os.Getenv("MEMBERS"))
+	if err != nil {
+		return nil, fmt.Errorf("MEMBERS: %w", err)
+	}
+	sessions, err := signin.NewSessions(os.Getenv("SESSION_SECRET"))
+	if err != nil {
+		return nil, err
+	}
+	hidden, site := os.Getenv("GOOGLE_CLIENT_SECRET"), strings.TrimSuffix(os.Getenv("SITE_URL"), "/")
+	if hidden == "" || !strings.HasPrefix(site, "https://") {
+		return nil, errors.New("sign-in needs GOOGLE_CLIENT_SECRET, and a SITE_URL that starts with https://")
+	}
+	google := signin.Google{ID: id, Secret: hidden, Callback: site + "/signin/callback"}
+	return web.SignIn(signin.Doors{Google: google, Sessions: sessions, Members: members}), nil
 }
 
 func open(ctx context.Context) (*office.Office, func(), error) {

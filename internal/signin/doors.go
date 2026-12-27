@@ -78,6 +78,19 @@ func (d Doors) back(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+// Who returns the member making a request, if they are signed in and still invited.
+func (d Doors) Who(r *http.Request) (Member, bool) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return Member{}, false
+	}
+	email, ok := d.Sessions.Open(c.Value, time.Now())
+	if !ok {
+		return Member{}, false
+	}
+	return d.Members.Find(email)
+}
+
 // keep stores a cookie that scripts cannot read.
 func keep(w http.ResponseWriter, name, value string, lifetime time.Duration) {
 	http.SetCookie(w, &http.Cookie{

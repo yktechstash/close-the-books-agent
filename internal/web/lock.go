@@ -1,13 +1,20 @@
 package web
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
 	"net/http"
+	"strings"
+
+	"github.com/yktechstash/close-the-books-agent/internal/signin"
 )
 
 const shortestPassword = 12
+
+// member is the key for the signed-in signin.Member in a request's context.
+type member struct{}
 
 // Password lets in everyone who knows it. Any user name will do, and people type
 // their own name on a decision.
@@ -28,4 +35,27 @@ func Password(password string) (Lock, error) {
 			mux.ServeHTTP(w, r)
 		})
 	}, nil
+}
+
+// SignIn lets in the firm's members, and puts their name on what they decide.
+func SignIn(d signin.Doors) Lock {
+	return func(mux *http.ServeMux) http.Handler {
+		doors := http.NewServeMux()
+		d.Add(doors)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, page := doors.Handler(r); page != "" {
+				doors.ServeHTTP(w, r)
+				return
+			}
+			who, ok := d.Who(r)
+			switch {
+			case ok:
+				mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), member{}, who)))
+			case strings.HasPrefix(r.URL.Path, "/api/"):
+				reply(w, http.StatusUnauthorized, map[string]string{"error": "you are signed out, so load the page again"})
+			default:
+				http.Redirect(w, r, "/signin", http.StatusSeeOther)
+			}
+		})
+	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
+	"github.com/yktechstash/close-the-books-agent/internal/signin"
 )
 
 //go:embed page.html
@@ -44,7 +45,11 @@ func New(open office.Open, lock Lock) http.Handler {
 	mux.HandleFunc("GET /api/clients", answer(open, clients))
 	mux.HandleFunc("POST /api/start", answer(open, start))
 	mux.HandleFunc("POST /api/decide", answer(open, decide))
-	// A browser sends the password by itself, so other sites must not be able to post here.
+	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
+		who, _ := r.Context().Value(member{}).(signin.Member)
+		reply(w, http.StatusOK, who)
+	})
+	// A browser sends the password or cookie by itself, so other sites must not be able to post here.
 	return http.NewCrossOriginProtection().Handler(lock(mux))
 }
 
@@ -87,6 +92,10 @@ type decideRequest struct {
 }
 
 func decide(ctx context.Context, o *office.Office, q decideRequest) (any, error) {
+	q.Role = "" // a browser cannot choose its own
+	if who, ok := ctx.Value(member{}).(signin.Member); ok {
+		q.By, q.Role = who.Email, who.Role
+	}
 	if err := o.Decide(ctx, q.Client, q.Decision); err != nil {
 		return nil, err
 	}
