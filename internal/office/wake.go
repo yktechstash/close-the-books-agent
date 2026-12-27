@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"time"
 
+	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
 
 	"github.com/yktechstash/close-the-books-agent/internal/agent"
+	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 )
 
@@ -30,17 +32,28 @@ func (o *Office) Wake(ctx context.Context, name string) error {
 func (o *Office) WakeAll(ctx context.Context) error {
 	var all []error
 	for _, m := range o.Clients {
-		var err error
-		if o.Grow[m.Client] != nil {
-			err = o.Wake(ctx, m.Client)
-		} else if err = o.Temporal.SignalWorkflow(ctx, closing.AgentID(workflowID(m)), "", closing.WakeSignal, nil); notFound(err) {
-			err = nil
-		}
-		if err != nil {
+		if err := o.wakeDaily(ctx, m); err != nil {
 			all = append(all, fmt.Errorf("%s: %w", m.Client, err))
 		}
 	}
 	return errors.Join(all...)
+}
+
+func (o *Office) wakeDaily(ctx context.Context, m books.Month) error {
+	if o.Grow[m.Client] != nil {
+		run, err := o.Temporal.DescribeWorkflowExecution(ctx, workflowID(m), "")
+		if notFound(err) || (err == nil && run.WorkflowExecutionInfo.Status == enums.WORKFLOW_EXECUTION_STATUS_RUNNING) {
+			return o.Wake(ctx, m.Client)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	err := o.Temporal.SignalWorkflow(ctx, closing.AgentID(workflowID(m)), "", closing.WakeSignal, nil)
+	if notFound(err) {
+		return nil // it has no agent, or its agent is done
+	}
+	return err
 }
 
 // Agent returns what the agent of a client knows, or nil if there is none. It

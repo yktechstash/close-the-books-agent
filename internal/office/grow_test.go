@@ -41,6 +41,9 @@ func TestTheAgentSeesNewRecords(t *testing.T) {
 	day = day.AddDate(0, 0, 1)
 	require.Equal(t, 1, visit(), "the second day has a sale that was entered twice")
 
+	require.NoError(t, o.Temporal.TerminateWorkflow(ctx, workflowID(month), "", "test"))
+	require.Equal(t, 1, visit(), "its agent still knows what it asked")
+
 	s, err := o.Agent(ctx, still.Client, time.Time{}, time.Second)
 	require.NoError(t, err)
 	require.Nil(t, s, "nobody has started this month end")
