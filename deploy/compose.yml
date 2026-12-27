@@ -1,0 +1,90 @@
+# The whole site on one server: the app, its own Temporal, and HTTPS in front.
+# Only Caddy can be reached from outside. The data lives in Postgres on RDS.
+name: close-the-books
+
+x-restart: &restart
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+
+x-database: &database
+  SQL_PLUGIN: postgres12
+  SQL_HOST: ${DB_HOST:?}
+  SQL_PORT: 5432
+  SQL_USER: ${DB_USER:?}
+  SQL_PASSWORD: ${DB_PASSWORD:?}
+  SQL_TLS: "true"
+  SQL_TLS_CA_FILE: /rds.pem
+  SQL_TLS_SERVER_NAME: ${DB_HOST:?}
+
+services:
+  # Creates or updates the databases, then exits.
+  databases:
+    image: temporalio/admin-tools:1.33.0
+    environment:
+      <<: *database
+      PGPASSWORD: ${DB_PASSWORD:?}
+    volumes: ["./databases.sh:/databases.sh:ro", "./rds.pem:/rds.pem:ro"]
+    entrypoint: ["sh", "/databases.sh"]
+
+  temporal:
+    <<: *restart
+    image: temporalio/server:1.33.0
+    depends_on: {databases: {condition: service_completed_successfully}}
+    environment:
+      DB: postgres12
+      POSTGRES_SEEDS: ${DB_HOST:?}
+      POSTGRES_USER: ${DB_USER:?}
+      POSTGRES_PWD: ${DB_PASSWORD:?}
+      SQL_TLS_ENABLED: "true"
+      SQL_CA: /rds.pem
+      SQL_HOST_VERIFICATION: "true"
+      SQL_HOST_NAME: ${DB_HOST:?}
+      SQL_MAX_CONNS: 5 # a small RDS server allows few connections
+      SQL_MAX_IDLE_CONNS: 5
+      SQL_VIS_MAX_CONNS: 2
+      SQL_VIS_MAX_IDLE_CONNS: 2
+      NUM_HISTORY_SHARDS: 4 # enough for one firm, light on a small server, and fixed after the first start
+      BIND_ON_IP: 0.0.0.0
+    volumes:
+      - ./rds.pem:/rds.pem:ro
+      - ./temporal.yaml:/etc/temporal/config/dynamicconfig/docker.yaml:ro
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "7233"]
+      interval: 5s
+      start_period: 60s
+
+  # Makes the space where month ends are kept, then exits.
+  namespace:
+    image: temporalio/admin-tools:1.33.0
+    depends_on: {temporal: {condition: service_healthy}}
+    environment: {TEMPORAL_ADDRESS: "temporal:7233"}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        for try in 1 2 3 4 5 6 7 8 9 10; do
+          temporal operator namespace describe -n books >/dev/null 2>&1 && exit 0
+          temporal operator namespace create -n books --retention 365d && exit 0
+          sleep 3
+        done
+        exit 1
+
+  app:
+    <<: *restart
+    build: ..
+    depends_on: {namespace: {condition: service_completed_successfully}}
+    environment:
+      SITE_PASSWORD: ${SITE_PASSWORD:?}
+      DATABASE_URL: postgres://${DB_USER:?}:${DB_PASSWORD:?}@${DB_HOST:?}:5432/closebooks?sslmode=verify-full&sslrootcert=/rds.pem
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: books
+    volumes: ["./rds.pem:/rds.pem:ro"]
+
+  web:
+    <<: *restart
+    image: caddy:2.11.9
+    command: caddy reverse-proxy --from ${SITE_ADDRESS:?} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes: ["certificates:/data"]
+
+volumes:
+  certificates:
