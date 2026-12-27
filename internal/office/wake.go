@@ -50,8 +50,12 @@ func (o *Office) Round(ctx context.Context, patience time.Duration) error {
 	all := []error{err}
 	for _, name := range awake {
 		s, err := o.Agent(ctx, name, began, max(0, patience-time.Since(began)))
-		if err == nil && s != nil && s.Busy {
+		switch {
+		case err != nil || s == nil:
+		case s.Busy || s.Tried.Before(began):
 			err = errors.New("the agent is still looking")
+		case s.Unseen:
+			err = errors.New("the agent could not see the books")
 		}
 		if err != nil {
 			all = append(all, fmt.Errorf("%s: %w", name, err))

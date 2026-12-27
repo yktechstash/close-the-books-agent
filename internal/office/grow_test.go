@@ -28,9 +28,15 @@ func TestTheAgentSeesNewRecords(t *testing.T) {
 	w := o.Worker()
 	require.NoError(t, w.Start())
 	t.Cleanup(w.Stop)
+	broken := false
 	visit := func() int {
 		began := time.Now()
-		require.NoError(t, o.Round(ctx, 30*time.Second))
+		err := o.Round(ctx, 30*time.Second)
+		if broken {
+			require.ErrorContains(t, err, "could not see")
+		} else {
+			require.NoError(t, err)
+		}
 		s, err := o.Agent(ctx, month.Client, began, 0)
 		require.NoError(t, err)
 		require.False(t, s.Busy)
@@ -42,6 +48,7 @@ func TestTheAgentSeesNewRecords(t *testing.T) {
 	require.Equal(t, 1, visit(), "the second day has a sale that was entered twice")
 
 	require.NoError(t, o.Temporal.TerminateWorkflow(ctx, workflowID(month), "", "test"))
+	broken = true
 	require.Equal(t, 1, visit(), "its agent still knows what it asked")
 
 	s, err := o.Agent(ctx, still.Client, time.Time{}, time.Second)

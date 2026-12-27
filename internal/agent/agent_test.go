@@ -44,6 +44,11 @@ func TestItWaitsForAPersonAndThenGoesOnByItself(t *testing.T) {
 	env.RegisterDelayedCallback(func() { d.broken = true }, 5*24*time.Hour)
 	env.RegisterDelayedCallback(func() {
 		require.Len(t, d.told, 1, "what it cannot see is not settled")
+		answer, err := env.QueryWorkflow(StateQuery)
+		require.NoError(t, err)
+		var s State
+		require.NoError(t, answer.Get(&s))
+		require.True(t, s.Unseen)
 		d.broken = false
 	}, 7*24*time.Hour)
 	env.RegisterDelayedCallback(func() {
