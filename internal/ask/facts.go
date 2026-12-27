@@ -4,20 +4,46 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/yktechstash/close-the-books-agent/internal/history"
 )
 
-// facts counts the lines, and each problem only once.
+// settle leaves out what only looks like news. An exception gets a new ID when
+// its details change, and a month end that is started over finds everything again.
+func settle(past []history.Event) (out []history.Event) {
+	type key struct{ month, problem string }
+	of := func(e history.Event) key { return key{e.Month.String(), problem(e)} }
+	same := func(e history.Event, kind history.Kind) bool { // in the same check
+		return slices.ContainsFunc(past, func(o history.Event) bool { return o.Kind == kind && o.At.Equal(e.At) && of(o) == of(e) })
+	}
+	open := map[key]bool{}
+	for _, e := range past {
+		switch e.Kind {
+		case history.Found:
+			if open[of(e)] {
+				continue
+			}
+			open[of(e)] = true
+		case history.Gone:
+			if same(e, history.Found) {
+				continue
+			}
+			delete(open, of(e))
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// problem is the part of an exception's ID that stays when its details change.
+func problem(e history.Event) string { id, _, _ := strings.Cut(e.Exception, "@"); return id }
+
+// facts counts the lines.
 func facts(lines []history.Event) (out []string) {
 	count := map[history.Kind]int{}
-	seen := map[string]bool{}
 	for _, e := range lines {
-		id := string(e.Kind) + e.Exception
-		if e.Kind != history.Found && e.Kind != history.Gone || !seen[id] {
-			count[e.Kind]++
-		}
-		seen[id] = true
+		count[e.Kind]++
 	}
 	for _, f := range []struct {
 		kind      history.Kind
@@ -25,8 +51,9 @@ func facts(lines []history.Event) (out []string) {
 	}{
 		{history.Found, "1 problem was found.", "%d problems were found."},
 		{history.Gone, "1 problem went away.", "%d problems went away."},
-		{history.Decided, "People made 1 decision.", "People made %d decisions."},
+		{history.Decided, "People made 1 decision about a problem.", "People made %d decisions about problems."},
 		{history.Refused, "1 decision could not be carried out.", "%d decisions could not be carried out."},
+		{history.MonthMoved, "The month end moved on once.", "The month end moved on %d times."},
 		{history.StartedOver, "The month end was started over once.", "The month end was started over %d times."},
 		{history.Reminded, "1 reminder was sent.", "%d reminders were sent."},
 	} {
@@ -40,23 +67,45 @@ func facts(lines []history.Event) (out []string) {
 	return out
 }
 
-// difference says how far off the books were, before and after.
-func difference(earlier, here []history.Event, currency string) []string {
-	checks := func(of []history.Event) (out []history.Event) {
-		return slices.DeleteFunc(slices.Clone(of), func(e history.Event) bool { return e.Kind != history.Checked })
+// difference says how far off each month's books were, before and after. After a
+// fresh start it only looks at what came since, because that puts the books back.
+func difference(earlier, here []history.Event, currency string) (out []string) {
+	var months []time.Time
+	checks := map[time.Time][]history.Event{}
+	for i, e := range slices.Concat(earlier, here) {
+		m := e.Month.UTC()
+		switch {
+		case e.Kind == history.StartedOver, e.Kind == history.Checked && i < len(earlier):
+			checks[m] = nil // only the last check from before counts
+		}
+		if e.Kind == history.Checked {
+			checks[m] = append(checks[m], e)
+		}
+		if e.Kind == history.Checked && i >= len(earlier) && !slices.Contains(months, m) {
+			months = append(months, m)
+		}
 	}
-	before, during := checks(earlier), checks(here)
-	if len(during) == 0 {
-		return nil
+	off := func(e history.Event) string {
+		way := "off"
+		if e.Difference > 0 {
+			way = "too high"
+		} else if e.Difference < 0 {
+			way = "too low"
+		}
+		return fmt.Sprintf("%s %s %s", currency, e.Difference.Abs(), way)
 	}
-	first, last := during[0], during[len(during)-1]
-	if len(before) > 0 {
-		first = before[len(before)-1]
+	for _, m := range months {
+		if len(checks[m]) == 0 {
+			continue // started over, and not checked since
+		}
+		first, last := checks[m][0], checks[m][len(checks[m])-1]
+		says := "went from " + off(first) + " to " + off(last)
+		if first.Difference == last.Difference {
+			says = "are " + off(last) + ", the same as before"
+		}
+		out = append(out, fmt.Sprintf("The books for %s %s, with %d still to decide.", last.Month.Format("January 2006"), says, last.Open))
 	}
-	if first.Difference == last.Difference {
-		return []string{fmt.Sprintf("The books stayed %s %s off.", currency, last.Difference.Abs())}
-	}
-	return []string{fmt.Sprintf("The books went from %s %s off to %s %s off.", currency, first.Difference.Abs(), currency, last.Difference.Abs())}
+	return out
 }
 
 // mentions says whether a line is about a record or an amount.
