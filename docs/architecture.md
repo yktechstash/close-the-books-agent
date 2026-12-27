@@ -95,7 +95,7 @@ The workflow lives in [`closing`](../internal/closing/closing.go). Temporal save
 
 ## Not built yet
 
-- **Connections.** `closing` reaches the books through a small `Ledger` interface with two methods, `Load` and `Apply`. One ledger keeps them in memory, and one in Postgres. Both hold invented books. Stripe, bank file and QuickBooks connections would go behind it.
+- **Fixes in QuickBooks.** One client can have [real records](deploy.md#add-a-client-with-real-records), which are read when its month end starts. An approved fix changes the site's copy of them, not QuickBooks.
 - **Large months.** The report and every record travel inside the workflow, and Temporal limits that to about 2 MB. A month with many thousands of records needs them stored outside it.
 - **Reminders.** They are only logged.
 - **Other money.** Only the QuickBooks account that holds Stripe money is checked, and only bank lines that mention Stripe.
