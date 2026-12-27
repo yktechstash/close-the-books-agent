@@ -28,8 +28,12 @@ type Ledger interface {
 type Office struct {
 	Temporal client.Client
 	Ledger   Ledger
-	Clients  []books.Month // each client's books as they are when a month end starts
+	Clients  []books.Month   // each client's books as they are when a month end starts
+	Live     map[string]Read // for clients whose records are read at that moment instead
 }
+
+// Read fills in the records of a client's month.
+type Read func(ctx context.Context, m books.Month) (books.Month, error)
 
 // ErrRefused means a request broke a rule. Its text says which, for the person who made it.
 var ErrRefused = errors.New("refused")
@@ -58,13 +62,22 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 		return err
 	}
 	id := workflowID(m)
-	if over {
-		err = o.Temporal.TerminateWorkflow(ctx, id, "", "started over")
-	} else if _, err = o.Temporal.DescribeWorkflowExecution(ctx, id, ""); err == nil {
-		return errStarted
+	if !over {
+		if _, err = o.Temporal.DescribeWorkflowExecution(ctx, id, ""); err == nil {
+			return errStarted
+		} else if !notFound(err) {
+			return err
+		}
 	}
-	if err != nil && !notFound(err) {
-		return err
+	if read := o.Live[name]; read != nil { // before anything is thrown away, because it can fail
+		if m, err = read(ctx, m); err != nil {
+			return err
+		}
+	}
+	if over {
+		if err = o.Temporal.TerminateWorkflow(ctx, id, "", "started over"); err != nil && !notFound(err) {
+			return err
+		}
 	}
 	if err := o.Ledger.Put(ctx, m); err != nil {
 		return err
