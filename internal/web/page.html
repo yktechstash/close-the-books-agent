@@ -6,7 +6,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
 header,main{padding:clamp(20px,3vw,36px) max(5vw,16px,50vw - 540px)}
-header{background:var(--field);color:#fff}
+header{background:var(--field);color:#fff}header .row button{color:#fff;border-color:#ffffff66}[hidden]{display:none!important}
 h1,h2,.big{font-family:Georgia,serif;font-weight:400;line-height:1.1;margin:0}
 h1{font-size:clamp(28px,4vw,40px)}h2{font-size:25px;margin-top:36px}h3{font-size:17px;margin:0}
 p{margin:6px 0;max-width:68ch;overflow-wrap:anywhere}
@@ -29,7 +29,8 @@ ol{padding-inline-start:24px}li{padding:4px 0;overflow-wrap:anywhere}
 </style></head><body>
 <header><h1>Close the books</h1>
 <p>Invented clients, on a live system. Your decisions are saved.</p>
-<div class="row"><label for="me">Your name</label><input id="me" maxlength="60" autocomplete="name" placeholder="Goes on every decision you make"></div>
+<div class="row" id="signed" hidden><span id="who"></span><button id="out">Sign out</button></div>
+<div class="row" id="typed" hidden><label for="me">Your name</label><input id="me" maxlength="60" autocomplete="name" placeholder="Goes on every decision you make"></div>
 <div class="tabs" id="tabs"></div></header>
 <main><div id="error" role="alert"></div><div id="view" aria-live="polite">Loading. The first visit in a while takes a few seconds.</div></main>
 <script>
@@ -84,6 +85,10 @@ return out;
 finally{busy=false;document.querySelectorAll('main button').forEach(b=>b.disabled=false)}};
 document.addEventListener('click',async ev=>{
 const b=ev.target.closest('button');if(!b||busy)return;
+if(b.id==='out'){const r=await fetch('/signout',{method:'POST'}).catch(()=>null);
+if(r?.ok)document.body.textContent='You are signed out. Load the page to sign in again.';
+else $('error').textContent='You could not be signed out, so try again.';
+return}
 if(b.dataset.tab){at=+b.dataset.tab;$('error').textContent='';return draw()}
 const client=all[at].client,i=at;let out;
 if('start' in b.dataset){const over=b.dataset.start==='over';
@@ -97,6 +102,9 @@ if(out){all[i]=out;return draw()}
 // Someone else may have moved things on, so show how they stand now and keep the message.
 const why=$('error').textContent,fresh=await call('/api/clients');$('error').textContent=why;
 if(fresh&&JSON.stringify(fresh)!==JSON.stringify(all)){all=fresh;draw()}});
+// With sign-in the server puts the name on a decision. Without it, people type their own.
+fetch('/api/me').then(r=>r.json()).catch(()=>({})).then(me=>{
+$(me.email?'signed':'typed').hidden=false;$('who').textContent=me.email?`Signed in as ${me.email} (${me.role})`:''});
 call('/api/clients').then(out=>{if(out){all=out;draw()}else $('view').textContent='The month ends could not be loaded.'});
 }
 </script></body></html>
