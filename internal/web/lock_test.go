@@ -2,14 +2,19 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/mocks"
 
+	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
 	"github.com/yktechstash/close-the-books-agent/internal/signin"
@@ -57,10 +62,24 @@ func TestOnlyMembersGetIn(t *testing.T) {
 }
 
 func TestABrowserCannotChooseWhoDecides(t *testing.T) {
-	forged := closing.Decision{By: "bo@gmail.com", Role: signin.Partner, Move: "approve"}
-	require.Equal(t, closing.Decision{By: "bo@gmail.com", Move: "approve"}, signed(t.Context(), forged))
+	var sent closing.Decision
+	temporal := &mocks.Client{}
+	temporal.On("UpdateWorkflow", mock.Anything, mock.Anything).Run(func(args mock.Arguments) {
+		sent = args.Get(1).(client.UpdateWorkflowOptions).Args[0].(closing.Decision)
+	}).Return(nil, errors.New("stop here"))
+	o := &office.Office{Temporal: temporal, Clients: []books.Month{{Client: "x"}}}
+	forged := `{"client":"x","by":"bo@gmail.com","role":"partner"}`
 
-	ada := signin.Member{Email: "ada@gmail.com", Role: signin.Preparer}
-	ctx := context.WithValue(t.Context(), memberKey{}, ada)
-	require.Equal(t, closing.Decision{By: ada.Email, Role: ada.Role, Move: "approve"}, signed(ctx, forged))
+	for who, want := range map[signin.Member]closing.Decision{
+		{}: {By: "bo@gmail.com"}, // no sign-in, so the typed name counts, but never the role
+		{Email: "ada@gmail.com", Role: signin.Preparer}: {By: "ada@gmail.com", Role: signin.Preparer},
+	} {
+		r := httptest.NewRequest("POST", "/api/decide", strings.NewReader(forged))
+		if who.Email != "" {
+			r = r.WithContext(context.WithValue(r.Context(), memberKey{}, who))
+		}
+		open := func(context.Context) (*office.Office, func(), error) { return o, func() {}, nil }
+		New(open, func(mux *http.ServeMux) http.Handler { return mux }).ServeHTTP(httptest.NewRecorder(), r)
+		require.Equal(t, want, sent)
+	}
 }
