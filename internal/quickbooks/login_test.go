@@ -66,6 +66,9 @@ func TestNoTokens(t *testing.T) {
 		})
 		_, err := a.Renew(t.Context(), Tokens{Refresh: "r1"}, now)
 		require.ErrorContains(t, err, says)
+		_, err = a.Exchange(t.Context(), "used", now)
+		require.Error(t, err)
+		require.NotErrorIs(t, err, ErrDisconnected, "a bad code says nothing about an earlier connection")
 	}
 }
 
