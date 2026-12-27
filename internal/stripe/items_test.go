@@ -23,6 +23,7 @@ func TestWhatAMovementIs(t *testing.T) {
 		`{"id":"txn_4","type":"adjustment","reporting_category":"dispute_reversal","amount":500,` + of + `{"id":"du_1","charge":"ch_1"}}`: "txn_4 dispute T-1 5.00 0.00",
 		`{"id":"txn_5","type":"stripe_fee","amount":-100,` + of + `null}`:                                                                 "txn_5 fee  -1.00 0.00",
 
+		`{"type":"stripe_fee","amount":100,` + of + `null}`:                              "a fee of 1.00 cannot",
 		`{"type":"topup","amount":900,` + of + `null}`:                                   `calls this "topup"`,
 		`{"type":"payment_refund","amount":1000,` + of + `{"id":"re_1"}}`:                "a refund of 10.00 cannot",
 		`{"type":"charge","amount":900,` + of + `null}`:                                  "which sale this is",

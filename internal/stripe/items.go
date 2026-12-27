@@ -35,7 +35,7 @@ type source struct {
 
 func (m movement) id() string { return m.ID }
 
-// UnmarshalJSON accepts a source that Stripe left empty.
+// UnmarshalJSON accepts a source that Stripe sent as only its ID.
 func (s *source) UnmarshalJSON(data []byte) error {
 	type plain source
 	if len(data) > 0 && data[0] == '"' {
@@ -78,7 +78,7 @@ func (r *reader) item(ctx context.Context, m movement) (books.StripeItem, error)
 		return item, err
 	}
 	// Stripe also calls it a refund when one could not be delivered and the money came back.
-	if (item.Kind == books.Sale && item.Gross <= 0) || (item.Kind == books.Refund && item.Gross >= 0) {
+	if (item.Kind == books.Sale && item.Gross <= 0) || ((item.Kind == books.Refund || item.Kind == books.Fee) && item.Gross >= 0) {
 		return item, fmt.Errorf("a %s of %s cannot be checked yet", item.Kind, item.Gross)
 	}
 	if item.ID == "" {

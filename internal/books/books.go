@@ -18,13 +18,14 @@ const (
 	Payout  Kind = "payout"
 )
 
-// StripeItem is one movement of money in Stripe: a sale, a refund or a dispute.
+// StripeItem is one movement of money in Stripe: a sale, a refund, a
+// dispute, or a fee that belongs to no sale.
 type StripeItem struct {
 	ID        string       `json:"id"`
 	Kind      Kind         `json:"kind"`
 	Reference string       `json:"reference"` // the invoice number, when there is one
-	PayoutID  string       `json:"payout_id"` // empty until Stripe pays it out
-	Gross     money.Micros `json:"gross"`     // negative for refunds and disputes
+	PayoutID  string       `json:"payout_id"` // empty unless one of the month's payouts holds it
+	Gross     money.Micros `json:"gross"`     // negative when money leaves the client
 	Fee       money.Micros `json:"fee"`       // what Stripe charged, never negative
 	Created   time.Time    `json:"created"`
 }
