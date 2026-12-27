@@ -117,6 +117,8 @@ func facts(lines []history.Event) (out []string) {
 		{history.Refused, "1 decision could not be carried out.", "%d decisions could not be carried out."},
 		{history.MonthMoved, "The month end moved on once.", "The month end moved on %d times."},
 		{history.StartedOver, "The month end was started over once.", "The month end was started over %d times."},
+		{history.Asked, "The agent asked people about 1 problem.", "The agent asked people about %d problems."},
+		{history.Followed, "The agent saw 1 of its questions settled.", "The agent saw %d of its questions settled."},
 		{history.Reminded, "1 reminder was sent.", "%d reminders were sent."},
 	} {
 		switch n := count[f.kind]; {

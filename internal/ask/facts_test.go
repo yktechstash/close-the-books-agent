@@ -39,6 +39,8 @@ func TestFacts(t *testing.T) {
 			[]string{"1 problem was found.", "2 problems changed, and are still there.", "The month end was started over 2 times."}},
 		"two become one": {[]history.Event{at(1, found, "a@1", "x"), at(1, found, "b@1", "y"), at(2, gone, "a@1", "x"), at(2, gone, "b@1", "y"), at(2, found, "c@1", "x", "y")},
 			[]string{"2 problems were found.", "1 problem changed, and is still there.", "1 problem went away."}},
+		"the agent asked": {[]history.Event{at(1, found, "a@1"), at(1, history.Asked, "a@1"), at(2, gone, "a@1"), at(2, history.Followed, "a@1")},
+			[]string{"1 problem was found.", "1 problem went away.", "The agent asked people about 1 problem.", "The agent saw 1 of its questions settled."}},
 		"decided twice": {[]history.Event{at(1, history.Decided, "a@1"), at(2, history.Decided, "a@1")}, []string{"People made 2 decisions about problems."}},
 	} {
 		require.Equal(t, c.want, facts(settle(c.past)), name)

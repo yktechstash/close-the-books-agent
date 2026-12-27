@@ -33,7 +33,7 @@ var kinds = map[string][]history.Kind{
 	Decisions: {history.Decided, history.Refused},
 	Restarts:  {history.StartedOver},
 	Everything: {history.Found, changed, cameBack, history.Gone, history.Decided, history.Refused, history.MonthMoved,
-		history.StartedOver, history.Reminded},
+		history.StartedOver, history.Reminded, history.Asked, history.Followed},
 }
 
 // Tell answers a question about the past.
