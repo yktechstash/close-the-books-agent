@@ -37,9 +37,11 @@ Until this is set up, everyone shares one password. Afterwards the password no l
    | Setting | Value |
    |---|---|
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 1 |
-   | `SITE_URL` | The address of the site, such as `https://books.example.com` |
+   | `SITE_URL` | The address of the site, such as `https://books.example.com`. People need to use this address, because signing in from another one fails the first time |
    | `SESSION_SECRET` | At least 32 random characters, such as the output of `openssl rand -hex 32` |
    | `MEMBERS` | Who may sign in, such as `ada@gmail.com=partner, bo@gmail.com=preparer` |
+
+Once sign-in is on, start over any month end that is under way, because its decisions carry typed names.
 
 Approving a fix and starting a month end over need a partner. A preparer can do everything else. Each address must be Gmail or managed by a company on Google. To remove someone, take them off the list and deploy again. Changing `SESSION_SECRET` signs everyone out.
 
