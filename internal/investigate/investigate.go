@@ -143,6 +143,14 @@ func (l look) into(c *Case, all []check.Exception) {
 		}
 		add("Stripe has %s and %s has %s, so they are %s apart.", l.sum(want.Amount), got.ID, l.sum(got.Amount), l.sum(want.Amount-got.Amount))
 		c.Next = "Approve the fix, unless part of it was paid outside Stripe."
+	case check.Unclear:
+		l.unclear(c, add, e)
+	case check.NotReceived:
+		l.notReceived(c, add, want)
+	case check.Unexpected:
+		l.unexpected(c, add, got)
+	case check.UnknownDeposit:
+		l.deposit(c, add, got)
 	}
 }
 
