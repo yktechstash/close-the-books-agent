@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/yktechstash/close-the-books-agent/internal/books"
 )
 
 // read returns the lines as "date amount description".
@@ -57,4 +59,15 @@ func TestFilesThatAreNotUnderstood(t *testing.T) {
 	}
 	_, err := Read(strings.NewReader(one), "CHF")
 	require.ErrorContains(t, err, "not supported")
+}
+
+func TestDuring(t *testing.T) {
+	lines, err := Read(strings.NewReader("Date,Description,Amount\n2026-11-30,A,1\n2026-12-01,B,2\n2026-12-31,C,3\n2027-01-01,D,4\n"), "SGD")
+	require.NoError(t, err)
+	december := books.Month{Start: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)}
+	got, err := During(december, lines)
+	require.NoError(t, err)
+	require.Equal(t, lines[1:3], got)
+	_, err = During(december, lines[:1])
+	require.ErrorContains(t, err, "December 2026")
 }
