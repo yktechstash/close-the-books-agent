@@ -114,7 +114,7 @@ func TestApprovingAndDismissingFinishesTheMonth(t *testing.T) {
 	require.Zero(t, s.Report.Difference)
 	require.Len(t, s.Settled, 2)
 	require.Len(t, people(s), 8, "every exception needs its own line")
-	require.Equal(t, 2, h.woken, "once for each decision")
+	require.Equal(t, 3, h.woken, "for each decision and at the end")
 	for _, r := range s.Records {
 		require.NotEqual(t, "Fix applied", r.State, "the next check should have confirmed %s", r.ID)
 	}
