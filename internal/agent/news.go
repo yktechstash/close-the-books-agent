@@ -33,6 +33,8 @@ type Question struct {
 type Sight struct {
 	Cases []investigate.Case `json:"cases"` // only what still waits for a person
 	Over  bool               `json:"over"`  // the month end is done
+	// Unseen says that it could not look, so nothing may count as settled.
+	Unseen bool `json:"unseen"`
 }
 
 // News is what changed since the last look.

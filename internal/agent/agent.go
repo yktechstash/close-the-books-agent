@@ -3,6 +3,7 @@ package agent
 import (
 	"time"
 
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
@@ -18,10 +19,11 @@ const (
 	looksPerRun = 100 // then it starts a new run, because Temporal limits how long one gets
 )
 
-// Request names the client that an agent follows.
+// Request names the month end that an agent follows.
 type Request struct {
-	Client string `json:"client"`
-	State  State  `json:"state"` // from its earlier run
+	Client string    `json:"client"`
+	Month  time.Time `json:"month"` // when it starts
+	State  State     `json:"state"` // from its earlier run
 }
 
 // Follow follows one month end until it is over.
@@ -33,19 +35,28 @@ func Follow(ctx workflow.Context, q Request) error {
 	}
 	wake := workflow.GetSignalChannel(ctx, closing.WakeSignal)
 	var a *Activities
-	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 45 * time.Second})
+	o := workflow.ActivityOptions{StartToCloseTimeout: 45 * time.Second}
+	telling := workflow.WithActivityOptions(ctx, o) // it never gives up, because history must be complete
+	o.RetryPolicy = &temporal.RetryPolicy{MaximumAttempts: 4}
+	looking := workflow.WithActivityOptions(ctx, o)
 	for range looksPerRun {
 		for wake.ReceiveAsync(nil) { // this look answers all of them
 		}
 		s.Busy = true
 		var sight Sight
-		if err := workflow.ExecuteActivity(ctx, a.Look, q.Client).Get(ctx, &sight); err != nil {
-			return err
+		if err := workflow.ExecuteActivity(looking, a.Look, q.Client, q.Month).Get(ctx, &sight); err != nil {
+			if temporal.IsCanceledError(err) {
+				return err
+			}
+			sight = Sight{Unseen: true} // it tries again when it wakes
 		}
-		n := s.take(sight, workflow.Now(ctx))
+		var n News
+		if !sight.Unseen {
+			n = s.take(sight, workflow.Now(ctx))
+		}
 		n.Client, n.Key = q.Client, workflow.GetInfo(ctx).WorkflowExecution.RunID
 		if len(n.Asked)+len(n.Settled) > 0 || n.Over {
-			if err := workflow.ExecuteActivity(ctx, a.Tell, n).Get(ctx, nil); err != nil {
+			if err := workflow.ExecuteActivity(telling, a.Tell, n).Get(ctx, nil); err != nil {
 				return err
 			}
 		}
