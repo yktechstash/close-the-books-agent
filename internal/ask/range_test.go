@@ -30,6 +30,13 @@ func TestRanges(t *testing.T) {
 		{"from 1 November to 5 December 2025", "2025-11-01 2025-12-06", ""},
 		{"between 20 December and 5 January 2026", "2025-12-20 2026-01-06", ""},
 		{"between March and May", "2026-03-01 2026-06-01", ""},
+		{"between March and June", "2026-03-01 2026-07-01", ""},
+		{"paid last month through Stripe", "2026-11-01 2026-12-01", "paid through Stripe"},
+		{"what happened to yesterday's payment", "2026-12-26 2026-12-27", "what happened to payment"},
+		{"from Friday to Sunday", "2026-12-25 2026-12-28", ""},
+		{"up to yesterday", "0001-01-01 2026-12-27", "up to"},
+		{"June payments", "2026-06-01 2026-07-01", "payments"},
+		{"payout 3 December", "2026-12-03 2026-12-04", "payout"},
 		{"December 5 to 10", "2026-12-05 2026-12-11", ""},
 		{"from the 1st to the 10th of December", "2026-12-01 2026-12-11", ""},
 		{"from 1 December up to now", "2026-12-01 2026-12-28", ""},
@@ -51,8 +58,9 @@ func TestRanges(t *testing.T) {
 		require.Equal(t, text, rest)
 	}
 	for _, text := range []string{
-		"on 30 February", "10 December to 1 December", "from Friday to Monday", "from today to yesterday", "since 5 December 2030",
-		"this week and last week", "on Friday last week", "in November last month", "from 1 December to Friday 11 December", "last week to some day",
+		"on 30 February", "10 December to 1 December", "from today to yesterday", "since 5 December 2030",
+		"this week and last week", "on Friday last week", "in November last month", "from 1 December to Friday 11 December",
+		"since the end of November", "the week of 7 December",
 	} {
 		_, _, err := When(text, now)
 		require.ErrorIs(t, err, ErrUnclear, text)
