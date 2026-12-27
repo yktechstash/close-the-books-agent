@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Close the books</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--soft:light-dark(#565c63,#a3b0b2);--rule:light-dark(#d5d8da,#2b373a);--teal:light-dark(#0b5d63,#6fc6cc);--on:light-dark(#fff,#0d1416);--field:light-dark(#0b5d63,#0f3a3e);--bad:light-dark(#a3261b,#ff9d92)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--soft:light-dark(#565c63,#a3b0b2);--rule:light-dark(#d5d8da,#2b373a);--teal:light-dark(#0b5d63,#6fc6cc);--on:light-dark(#fff,#0d1416);--field:light-dark(#0b5d63,#0f3a3e);--bad:light-dark(#a3261b,#ff9d92);--wrong:light-dark(#fde4e0,#4a1d18)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
 header,main{padding:clamp(20px,3vw,36px) max(5vw,16px,50vw - 540px)}
@@ -25,10 +25,22 @@ article{padding:16px 0;border-top:1px solid var(--rule);margin-top:12px}
 .tag{border:1px solid var(--rule);border-radius:4px;padding:1px 8px;font-size:14px;color:var(--soft)}
 #error{color:var(--bad);font-weight:600;min-height:1.6em;position:sticky;top:0;background:var(--bg);padding:6px 0}
 ol{padding-inline-start:24px}li{padding:4px 0;overflow-wrap:anywhere}
-@media(max-width:640px){.tabs button{padding:8px;font-size:15px}}
+/* Two records side by side. Rows that agree stay quiet, and rows that do not are filled in. */
+.heads,.pair{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);gap:4px;margin-top:6px}
+.heads{font-weight:600;font-size:15px;margin-top:14px}.heads :last-child{grid-column:3}
+.pair>i{align-self:center;text-align:center;font-style:normal;font-size:20px;color:var(--soft)}
+.slip{border:1px solid var(--rule);border-radius:4px;padding:8px 12px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.slip b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.slip small{display:block;color:var(--soft);font-size:13px}
+.off>i{color:var(--bad);font-weight:700}.off .slip{border-color:var(--bad)}.off .only{background:var(--wrong)}
+.slip.none{border:2px dashed var(--bad);color:var(--bad);font-weight:600;display:grid;place-content:center;text-align:center}
+mark{background:var(--wrong);color:var(--bad);font-weight:700;border-radius:3px;padding:0 4px;margin-inline-start:-4px}
+.sums{margin:16px 0 0;max-width:640px}.sums div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--rule)}
+.sums dd{margin:0;flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}.sums .all{font-weight:700;border-top:2px solid var(--ink)}.sums .part{padding-inline-start:20px}.sums a{color:var(--teal)}
+details{margin-top:12px}summary{cursor:pointer;padding:10px 0;color:var(--teal);font-weight:600}details .slip{padding:4px 12px}details .slip b{font-size:16px}
+@media(max-width:640px){.tabs button{padding:8px;font-size:15px}.heads,.pair{grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr)}.slip{padding:8px}.slip b{font-size:17px}}
 </style></head><body>
 <header><h1>Close the books</h1>
-<p>A live system with test data. Your decisions are saved.</p>
+<p>This compares what Stripe and the bank recorded with what was entered in the books, and shows you every place they disagree. It is a live system with test data, and your decisions are saved.</p>
 <div class="row" id="signed" hidden><span id="who"></span><button id="out">Sign out</button></div>
 <div class="row" id="typed" hidden><label for="me">Your name</label><input id="me" maxlength="60" autocomplete="name" placeholder="Goes on every decision you make"></div>
 <div class="tabs" id="tabs"></div></header>
@@ -49,11 +61,48 @@ const start=first=>`<div class="row"><label for="steps">Steps</label><select id=
 <button class="go" data-start="${first?'':'over'}">${first?'Start the month end':'Start over'}</button></div>`;
 const bank=c=>c.month?`<h2>Bank statement</h2><p class="soft">A CSV file from the bank for ${esc(c.month)}. It is used the next time this month end starts. Fixes that you approve here do not change QuickBooks yet.</p>
 <div class="row"><input type="file" id="file" accept=".csv,text/csv" aria-label="Bank statement"><button data-upload>Upload</button><span id="kept" role="status"></span></div>`:'';
-const card=x=>{const e=x.explanation;return `<article><div class="row" style="margin:0"><h3>${esc(e.title)}</h3><span class="tag">${esc(x.state)}</span></div>
-<p>${esc(e.why)}</p>${e.proposal?`<p class="fix">${esc(e.proposal)}</p>`:'<p class="soft">There is no safe fix to propose, so a person has to find out.</p>'}
+// One record. With another beside it that should agree, whatever differs is marked.
+const day=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+const slip=(x,beside,none,c)=>{if(!x)return `<div class="slip none">${none}</div>`;
+const part=f=>beside&&f(x)!==f(beside)?`<mark>${esc(f(x))}</mark>`:esc(f(x));
+const ref=y=>y.kind==='payout'?y.reference||'no payout ID':y.reference?`invoice ${y.reference}`:'no invoice number';
+return `<div class="slip${beside===null?' only':''}"><b>${part(y=>cash(y.amount,c))}</b>${esc(cap(x.kind))}, ${part(ref)}<br>${part(y=>day(y.date))}<small>${esc(x.id)}</small></div>`};
+// Two records in one row. The sign between them says whether they agree.
+const pair=(e,a,sign,c,none=[])=>{const both=e&&a,compare=both&&sign==='≠';
+const says={'=':'agrees with','≠':'does not agree with','?':'may be the same as'}[sign];
+return `<div class="pair${sign==='='?'':' off'}">${slip(e,compare?a:both?undefined:null,none[0],c)}<i role="img" aria-label="${says}">${sign}</i>${slip(a,compare?e:both?undefined:null,none[1],c)}</div>`};
+const heads=bank=>`<div class="heads"><span>${bank?'Stripe sent':'Stripe'}</span><span>${bank?'Bank statement':'Books (QuickBooks)'}</span></div>`;
+const atBank=x=>x.type==='not_received'||x.type==='unknown_deposit';
+// The rows that show a problem. An extra copy is shown under the pair it repeats.
+const rows=(x,s,c)=>{const e=x.expected||[],a=x.actual||[],out=[];
+const none=atBank(x)?['Stripe did not send this','Not on the bank statement']:['Not in Stripe','Not in the books'];
+if(x.type==='duplicate'){none[0]='No second one in Stripe';for(const m of s.report.matches||[])
+if(m.expected.kind===a[0].kind&&m.expected.reference===a[0].reference&&m.expected.amount===a[0].amount)out.push(pair(m.expected,m.actual,'=',c))}
+const sure=x.type!=='unclear'||(e.length===1&&a.length===1);
+for(let i=0;i<Math.max(e.length,a.length);i++)out.push(pair(e[i],a[i],sure?'≠':'?',c,none));
+return out.join('')};
+const says={duplicate:'The books have an extra copy of this.',after_fees:"The books show what was left after Stripe's fee, instead of the full sale and the fee.",
+wrong_amount:'Both sides have this, but the amounts differ.',missing:'Stripe has this, but the books do not.',unexpected:'The books have this, but Stripe does not.',
+unclear:'These may be the same money, but their details do not prove it.',not_received:'Stripe sent this, but the bank statement does not show it.',unknown_deposit:'This is on the bank statement, but no payout from Stripe explains it.'};
+const effect=(x,c)=>atBank(x)?'This does not change the total in the books.':x.effect?`This makes the books ${cash(Math.abs(x.effect),c)} too ${x.effect>0?'high':'low'}.`
+:x.type==='after_fees'?'The total still comes out right, which is why this is easy to miss. Sales and fees are both too low.':'This does not change the total in the books.';
+const fix=(x,c)=>{const list=l=>l.map(e=>`${e.kind} of ${cash(e.amount,c)}`).join(' and ');
+return [x.fix.remove?.length&&`takes out the ${list(x.fix.remove)}`,x.fix.add?.length&&`puts in the ${list(x.fix.add)}`].filter(Boolean).join(', then ')};
+const card=(x,s,c)=>{const e=x.explanation;return `<article id="p-${esc(x.id)}"><div class="row" style="margin:0"><h3>${esc(e.title)}</h3><span class="tag">${esc(x.state)}</span></div>
+<p>${says[x.type]||esc(e.why)} ${effect(x,c)}</p>${heads(atBank(x))}${rows(x,s,c)}
+${x.fix?`<p class="fix">The fix ${esc(fix(x,c))}. Both sides then agree.</p>`:'<p class="soft">There is no safe fix to propose, so a person has to find out.</p>'}
 ${e.check_first?`<p class="soft">Check first: ${esc(e.check_first)}</p>`:''}
 ${x.moves?.length?`<div class="row">${x.moves.map(m=>`<button data-move="${esc(m)}" data-id="${esc(x.id)}">${esc(cap(m))}</button>`).join('')}
 <input aria-label="Note" maxlength="500" placeholder="Note, such as who confirmed it"></div>`:''}</article>`};
+// How the difference is made up, so that anyone can add it up again.
+const sums=(s,c)=>{const r=s.report,all=[...s.open||[],...s.settled||[]].filter(x=>x.effect);
+const line=(name,m,k='')=>`<div class="${k}"><dt>${name}</dt><dd>${m}</dd></div>`,signed=m=>(m>0?'+':'')+cash(m,c);
+return `<dl class="sums">${line('Stripe, all records of the month',cash(r.expected,c))}${all.map(x=>line(`<a href="#p-${esc(x.id)}">${esc(x.explanation.title)}</a>`,signed(x.effect),'part')).join('')}${line('Books, all entries of the month',cash(r.books,c),'all')}</dl>`};
+// Everything that did agree, for anyone who wants to see for themselves.
+const agreed=(s,c)=>{const r=s.report,list=(title,rows)=>rows.length?`<details><summary>${rows.length} ${title}</summary>${rows.join('')}</details>`:'';
+const same=(l,bank)=>(l||[]).map(m=>pair(m.expected,m.actual,'=',c)).map((x,i)=>i?x:heads(bank)+x);
+return `<h2>What agrees</h2>${list('in Stripe and in the books',same(r.matches))}${list('sent by Stripe and received by the bank',same(r.bank_matches,true))}
+${list('still on the way to the bank, which is normal at month end',(r.in_transit||[]).map(e=>`<div class="pair">${slip(e,undefined,'',c)}</div>`))}`};
 // Offer a move for several problems at once when it is the fix for all of them.
 const together=open=>{const g={};
 for(const x of open)if(x.fix)for(const m of x.moves||[])if(m==='approve'||m==='propose fix')(g[m]??=[]).push(x.id);
@@ -68,12 +117,13 @@ const c=all[at],s=c.state;
 if(c.problem){$('view').innerHTML=`<h2>${esc(c.problem)}</h2><p>Load the page again first. If that does not help, start over, which puts its books back as they were.</p>${start(false)}${bank(c)}`;return}
 if(!s){$('view').innerHTML=`<h2>${esc(c.client)} has not started</h2><p>The agent will compare Stripe, the bank statement and QuickBooks, and list what does not add up.</p>${bank(c)}${start(true)}`;return}
 const open=s.open||[],settled=s.settled||[],off=s.report.difference;
-$('view').innerHTML=`<span class="big">${cash(off,c.currency)}</span><p>${off?'difference between the books and Stripe':'The totals in the books agree with Stripe'}</p>
-${lanes(s,'books/','Books')}${lanes(s,'bank/','Bank')}
+$('view').innerHTML=`<span class="big">${cash(Math.abs(off),c.currency)}</span><p>${off?`The books are too ${off>0?'high':'low'} by this much, compared with Stripe`:'The totals in the books agree with Stripe'}</p>
+${sums(s,c.currency)}
 <h2>Month end: ${esc(s.month)}</h2>${s.busy?'<p class="soft">The agent is still working on this. Load the page again in a moment.</p>':''}
 ${s.moves?.length?`<div class="row">${s.moves.map(m=>`<button data-move="${esc(m)}">${esc(cap(m))}</button>`).join('')}<input aria-label="Note" maxlength="500" placeholder="Note"></div>`:''}
-<h2>${open.length?'To decide':'Nothing left to decide'}</h2><div class="row">${together(open)}</div>${open.map(card).join('')}
-${settled.length?`<h2>Settled without a fix</h2>${settled.map(card).join('')}`:''}
+<h2>${open.length?'To decide':'Nothing left to decide'}</h2><div class="row">${together(open)}</div>${open.map(x=>card(x,s,c.currency)).join('')}
+${settled.length?`<h2>Settled without a fix</h2>${settled.map(x=>card(x,s,c.currency)).join('')}`:''}
+${agreed(s,c.currency)}<h2>Where every record stands</h2>${lanes(s,'books/','Books')}${lanes(s,'bank/','Bank')}
 <h2>Audit trail</h2><ol>${(s.audit||[]).map(line).join('')}</ol>
 <h2>Start over</h2><p class="soft">${c.month?`This reads the records of ${esc(c.client)} again`:`This puts the books of ${esc(c.client)} back as they were`} and clears this audit trail.</p>${start(false)}${bank(c)}`};
 const call=async(path,body)=>{
