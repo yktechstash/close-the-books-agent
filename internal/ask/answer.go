@@ -1,0 +1,95 @@
+package ask
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/yktechstash/close-the-books-agent/internal/history"
+)
+
+// Answer is written by code, from the history alone.
+type Answer struct {
+	Title string          `json:"title"` // whose books, and which days
+	Facts []string        `json:"facts"` // what it comes down to
+	Notes []string        `json:"notes"` // what to know before relying on it
+	Lines []history.Event `json:"lines"` // what the facts are based on, oldest first
+}
+
+// Books are the facts about a client that an answer needs.
+type Books struct {
+	Client, Currency string
+	Past             []history.Event // everything there is, oldest first
+}
+
+// kinds are the lines that belong to each part of what happened.
+var kinds = map[string][]history.Kind{
+	New:       {history.Found},
+	Solved:    {history.Gone},
+	Decisions: {history.Decided, history.Refused},
+	Restarts:  {history.StartedOver},
+	Everything: {history.Found, history.Gone, history.Decided, history.Refused, history.MonthMoved,
+		history.StartedOver, history.Reminded},
+}
+
+// Tell answers a question about the past.
+func Tell(q Question, b Books, now time.Time) Answer {
+	b.Past = slices.DeleteFunc(slices.Clone(b.Past), func(e history.Event) bool { return !e.At.Before(q.Until) })
+	since := slices.IndexFunc(b.Past, func(e history.Event) bool { return !e.At.Before(q.From) })
+	if since < 0 {
+		since = len(b.Past)
+	}
+	here := b.Past[since:]
+	a := Answer{Title: b.Client + ", " + title(q.Period, b.Past, now), Notes: notes(q, b.Past, now)}
+	for _, e := range here {
+		if slices.Contains(kinds[q.Only], e.Kind) && mentions(e, q.Find) && strings.Contains(strings.ToLower(e.By), strings.ToLower(q.Person)) {
+			a.Lines = append(a.Lines, e)
+		}
+	}
+	a.Facts = facts(a.Lines)
+	if len(a.Facts) == 0 {
+		a.Facts = []string{"Nothing like that happened."}
+	}
+	if q.Only == Everything && q.Find == "" && q.Person == "" {
+		a.Facts = append(a.Facts, difference(b.Past[:since], here, b.Currency)...)
+	}
+	return a
+}
+
+func notes(q Question, past []history.Event, now time.Time) (out []string) {
+	if !q.Said && q.Find == "" {
+		out = append(out, "You named no time, so this covers the last 15 days.")
+	}
+	if len(past) == 0 {
+		return append(out, "There is no history for this client yet.")
+	}
+	if first := past[0].At.In(now.Location()); q.Said && !q.From.IsZero() && first.After(q.From) {
+		out = append(out, "The history starts on "+first.Format("2 January 2006")+", so anything before that is missing.")
+	}
+	if q.Guessed {
+		out = append(out, "The AI model is away, so this may not be quite what you asked.")
+	}
+	return out
+}
+
+// title names a period, such as 13 to 27 December 2026.
+func title(p Period, past []history.Event, now time.Time) string {
+	from, last := p.From, p.Until.AddDate(0, 0, -1)
+	if from.IsZero() && len(past) > 0 {
+		from = past[0].At.In(now.Location())
+	}
+	end := last.Format("2 January 2006")
+	switch {
+	case from.IsZero():
+		return "until " + end
+	case from.Format(time.DateOnly) == last.Format(time.DateOnly):
+		return end
+	}
+	layout := "2"
+	if from.Year() != last.Year() {
+		layout = "2 January 2006"
+	} else if from.Month() != last.Month() {
+		layout = "2 January"
+	}
+	return from.Format(layout) + " to " + end
+}
