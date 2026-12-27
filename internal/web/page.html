@@ -47,7 +47,7 @@ const status=c=>c.problem?'Problem':!c.state?'Not started':c.state.open?.length?
 const start=first=>`<div class="row"><label for="steps">Steps</label><select id="steps">
 <option value="default">Simple: one person approves</option><option value="partner-review">Partner review: a second person approves</option></select>
 <button class="go" data-start="${first?'':'over'}">${first?'Start the month end':'Start over'}</button></div>`;
-const bank=c=>c.month?`<h2>Bank statement</h2><p class="soft">A CSV file from the bank for ${esc(c.month)}. It is used the next time this month end starts.</p>
+const bank=c=>c.month?`<h2>Bank statement</h2><p class="soft">A CSV file from the bank for ${esc(c.month)}. It is used the next time this month end starts. Fixes that you approve here do not change QuickBooks yet.</p>
 <div class="row"><input type="file" id="file" accept=".csv,text/csv" aria-label="Bank statement"><button data-upload>Upload</button><span id="kept" role="status"></span></div>`:'';
 const card=x=>{const e=x.explanation;return `<article><div class="row" style="margin:0"><h3>${esc(e.title)}</h3><span class="tag">${esc(x.state)}</span></div>
 <p>${esc(e.why)}</p>${e.proposal?`<p class="fix">${esc(e.proposal)}</p>`:'<p class="soft">There is no safe fix to propose, so a person has to find out.</p>'}
@@ -97,7 +97,7 @@ if('upload' in b.dataset){
 const f=$('file').files[0];
 if(!f||f.size>9e5){$('error').textContent=f?'That file is too large for one month.':'Choose a file first.';return}
 out=await call('/api/statement',{client,file:await f.text()});
-if(out)$('kept').textContent=`Saved ${out.lines} lines.`;
+if(out)$('kept').textContent=`Saved ${out.lines} lines from ${out.month}.`;
 return}
 if('start' in b.dataset){const over=b.dataset.start==='over';
 if(over&&ev.detail>1)return; // a double click is not a yes
