@@ -14,13 +14,14 @@ button.go{background:var(--go);border-color:var(--go);color:#fff}:focus-visible{
 .frame{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:calc(100vh - 52px)}
 nav{background:var(--bg);border-inline-end:1px solid var(--rule);padding:14px 0}nav h2{padding:0 20px 8px;color:var(--soft);font-size:13px}
 nav button{display:block;width:100%;border:0;border-radius:0;border-inline-start:3px solid transparent;text-align:start;padding:9px 17px;font-weight:400;background:none}
-nav button[aria-pressed=true]{background:var(--head);border-color:var(--go);font-weight:600}nav small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+nav button[aria-pressed=true]{background:var(--head);border-color:var(--go);font-weight:600}nav small::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:7px;background:var(--dot,var(--soft))}nav .wait{--dot:var(--warn)}nav .done{--dot:var(--good)}nav small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
 main{padding:20px;max-width:1360px}#error{color:var(--bad);font-weight:600;position:sticky;top:0;background:var(--page);z-index:1}#error:not(:empty){padding:8px 0}
 .soft{color:var(--soft)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row input:not([type=file]){flex:1 1 200px;max-width:420px}
 .box{background:var(--bg);border:1px solid var(--rule);border-radius:4px;margin-top:16px}.box>.row,.pad{padding:12px 16px}.box>.row h2{margin-inline-end:auto}.pad>*+*{margin-top:10px}
 .tag{display:inline-block;border:1px solid;border-radius:3px;padding:0 6px;font-size:13px;color:var(--soft)}.tag.wait{color:var(--warn)}.tag.done{color:var(--good)}
 .key{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.key div{padding:12px 16px;border-inline-start:1px solid var(--rule)}.key div:first-child{border:0}
 .key dt{color:var(--soft);font-size:13px}.key dd{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.meter{grid-column:1/-1;border-top:1px solid var(--rule)!important;border-inline-start:0!important;display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:6px 14px;align-items:center;color:var(--soft);font-size:13px}.meter i{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--good) var(--part),var(--warn) 0)}
 .tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--rule);margin-top:16px}.tabs button{flex:none;border:0;border-radius:0;background:none;border-bottom:3px solid transparent;color:var(--soft);padding:9px 14px}
 .tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--go)}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:8px 12px;border-top:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}
@@ -33,13 +34,13 @@ th{background:var(--head);color:var(--soft);font-weight:600;font-size:13px}.n{te
 .compare .side{color:var(--ink);font-size:14px}.compare .off .sign{color:var(--bad);font-weight:700}.compare .wrong{background:var(--wrong)}.compare .wrong.cell{color:var(--bad);font-weight:600}
 .compare .none{color:var(--bad);font-weight:600;text-align:center;vertical-align:middle;background:repeating-linear-gradient(135deg,transparent 0 7px,var(--wrong) 7px 14px)}.compare .sum td{font-weight:600;border-top:2px solid var(--soft)}
 @media(max-width:800px){.frame{display:block}nav{display:flex;overflow-x:auto;padding:0;border-bottom:1px solid var(--rule)}nav h2{display:none}nav button{width:auto;flex:none;border-inline-start:0;border-bottom:3px solid transparent}main{padding:14px 12px}
-.key{grid-template-columns:repeat(2,minmax(0,1fr))}.key div{border-inline-start:0;border-top:1px solid var(--rule)}.key div:first-child{border-top:1px solid var(--rule)}.list,.list>*,.detail,.detail>td{display:block}.list>*>tr:not(.detail){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 104px}.list>tfoot td:first-child{grid-column:span 2}.list .w{display:none}.list>*>tr>*{padding:8px;width:auto!important}
+.key{grid-template-columns:repeat(2,minmax(0,1fr))}.key div{border-inline-start:0;border-top:1px solid var(--rule)}.key div:first-child{border-top:1px solid var(--rule)}.key div:nth-child(5){grid-column:1/-1}.meter{grid-template-columns:minmax(0,1fr)}.list,.list>*,.detail,.detail>td{display:block}.list>*>tr:not(.detail){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 104px}.list>tfoot td:first-child{grid-column:span 2}.list .w{display:none}.list>*>tr>*{padding:8px;width:auto!important}
 /* On a phone each record is a stack of its three cells, so both sides still fit next to each other. */
 .compare,.compare>*{display:block;min-width:0}.compare tr:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);grid-auto-flow:dense;border-top:1px solid var(--rule)}.compare tr.names{display:none!important}
 .compare tr>*{border-top:0!important;padding:3px 8px!important;text-align:start}.compare .l{grid-column:1}.compare .r{grid-column:3}.compare tr>.sign{grid-column:2;grid-row:1/span 3;width:auto;padding:3px 0!important;text-align:center}.compare .none{grid-row:1/span 3;display:grid;place-content:center;text-align:center}
 input,select{font-size:16px}button{min-height:44px}}
 </style></head><body>
-<header><h1>Close the books</h1>
+<header><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#4c8fe8"/><path d="M6 9h12M6 15h12" stroke="#fff" stroke-width="2.5"/></svg><h1>Close the books</h1>
 <div class="row" id="signed" hidden><span id="who"></span><button id="out">Sign out</button></div>
 <div class="row" id="typed" hidden><label for="me">Reviewer</label><input id="me" maxlength="60" autocomplete="name" placeholder="Your name, for the audit trail"></div></header>
 <div class="frame"><nav aria-label="Clients"><h2>Clients</h2><div id="clients" style="display:contents"></div></nav>
@@ -108,19 +109,24 @@ return Object.entries(g).filter(([,ids])=>ids.length>1).map(([m,ids])=>`<button 
 const lanes=(s,key,title)=>{const n={};
 for(const r of s.records||[])if(r.id.startsWith(key))n[r.state]=(n[r.state]||0)+1;
 return `<p><b>${title}:</b> ${Object.entries(n).map(([k,v])=>`${v} ${esc(k)}`).join(', ')}</p>`};
-const line=e=>`<tr><td style="white-space:nowrap">${esc(new Date(e.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</td><td>${esc(e.by)}</td><td>${esc(cap(e.action))}<small>${esc(e.exception||e.record)}</small></td><td>${e.from&&e.from!==e.to?`${esc(e.from)} → ${esc(e.to)}`:''}</td><td>${esc(e.note)}</td></tr>`;
+// "duplicate:qb_ch_9@5f0c21ab" names a problem by its type and first record.
+const about=e=>{const [type,id]=(e.exception||'').split('@')[0].split(':');return kinds[type]?`${kinds[type][0]}, ${id}`:e.exception||e.record||''};
+const line=e=>`<tr><td style="white-space:nowrap">${esc(new Date(e.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</td><td>${esc(e.by)}</td><td>${esc(cap(e.action))}<small>${esc(about(e))}</small></td><td>${e.from&&e.from!==e.to?`${esc(e.from)} → ${esc(e.to)}`:''}</td><td>${esc(e.note)}</td></tr>`;
 const draw=()=>{
-$('clients').innerHTML=all.map((c,i)=>`<button data-client="${i}" aria-pressed="${i===at}">${esc(c.client)}<small>${esc(status(c))}</small></button>`).join('');
+$('clients').innerHTML=all.map((c,i)=>`<button data-client="${i}" aria-pressed="${i===at}">${esc(c.client)}<small class="${c.state?c.state.open?.length?'wait':'done':c.problem?'wait':''}">${esc(status(c))}</small></button>`).join('');
 const c=all[at],s=c.state,m=c.currency;
 if(c.problem){$('view').innerHTML=`<h2 class="name">${esc(c.client)}</h2><p>${esc(c.problem)}</p><p>Load the page again first. If that does not help, start over, which puts its books back as they were.</p>${start(c,false)}${bank(c)}`;return}
 if(!s){$('view').innerHTML=`<h2 class="name">${esc(c.client)}</h2><p class="soft">This month end has not started.</p>${bank(c)}${start(c,true)}`;return}
 const r=s.report,open=s.open||[],settled=s.settled||[],every=[...open,...settled],done=x=>settled.includes(x),off=r.difference;
 const matched=r.matches||[],banked=r.bank_matches||[],transit=r.in_transit||[],month=new Date(r.start).toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+const count=(l,side)=>l.reduce((n,x)=>n+(x[side]||[]).length,0),atBooks=every.filter(x=>!atBank(x)),banking=every.filter(atBank);
+const inStripe=matched.length+count(atBooks,'expected'),inBooks=matched.length+count(atBooks,'actual'),inBank=banked.length+count(banking,'actual');
+const short=banking.reduce((n,x)=>n+sum(x.actual||[])-sum(x.expected||[]),0);
 const tabs={problems:`Problems (${open.length})`,matched:`Matched (${matched.length})`,bank:`Bank (${banked.length+transit.length})`,audit:'Audit trail',setup:'Setup'};
 const pane={
 problems:()=>`${every.length?'':box('No problems found','<p class="pad" style="padding-top:0">Every record in Stripe matches an entry in the books.</p>')}
 ${open.length?`<div class="row" style="margin-top:16px">${together(open)}<button data-unfold>${every.every(x=>unfolded.has(x.id))?'Hide all records':'Show all records'}</button></div>`:''}
-${problems('Stripe against the books',every.filter(x=>!atBank(x)),s,m,false,done)}${problems('Stripe against the bank',every.filter(atBank),s,m,true,done)}`,
+${problems('Stripe against the books',atBooks,s,m,false,done)}${problems('Stripe against the bank',banking,s,m,true,done)}`,
 matched:()=>box('Records that agree',compare(matched.map(x=>[x.expected,x.actual,'=']),false,m,true),'<input id="find" type="search" aria-label="Find a record" placeholder="Find an invoice, date or amount">'),
 bank:()=>box('Payouts the bank received',compare(banked.map(x=>[x.expected,x.actual,'=']),true,m,true))+box('Still on the way to the bank',`<p class="pad soft" style="padding-top:0">Normal at month end. These usually arrive in the first days of the next month.</p><div class="scroll"><table><thead><tr><th>Record</th><th>Date</th><th class="n">Amount after fees</th></tr></thead>
 <tbody>${transit.map(e=>`<tr>${cells(e,undefined,'=','',m,'')}</tr>`).join('')}</tbody></table></div>`),
@@ -129,7 +135,8 @@ setup:()=>box('Where every record stands',`<div class="pad" style="padding-top:0
 $('view').innerHTML=`<div class="row"><h2 class="name">${esc(c.client)}</h2><span class="tag ${open.length?'wait':'done'}">${esc(s.month)}</span></div>
 <p class="soft">Reconciliation for ${month}${s.busy?'. The agent is still working on this, so load the page again in a moment.':''}</p>
 <dl class="box key"><div><dt>Stripe total</dt><dd>${cash(r.expected,m)}</dd></div><div><dt>Books total</dt><dd>${cash(r.books,m)}</dd></div>
-<div><dt>${off?`Books too ${off>0?'high':'low'} by`:'Difference'}</dt><dd class="${off?'bad':''}">${cash(Math.abs(off),m)}</dd></div><div><dt>Problems to decide</dt><dd>${open.length}</dd></div><div><dt>Records matched</dt><dd>${matched.length}</dd></div></dl>
+<div><dt>${off?`Books too ${off>0?'high':'low'} by`:'Difference'}</dt><dd class="${off?'bad':''}">${cash(Math.abs(off),m)}</dd></div><div><dt>Problems to decide</dt><dd>${open.length}</dd></div><div><dt>Variance at the bank</dt><dd class="${short?'bad':''}">${cash(short,m)}</dd></div>
+<div class="meter"><span>${matched.length} of ${inStripe} Stripe records agree with the books</span><i style="--part:${inStripe?matched.length/inStripe*100:100}%"></i><span>Checked: ${inStripe} from Stripe, ${inBooks} from QuickBooks, ${inBank} from the bank</span></div></dl>
 ${s.moves?.length?box('Month end',`<div class="row" style="padding-top:0">${s.moves.map(x=>`<button data-move="${esc(x)}">${esc(cap(x))}</button>`).join('')}<input aria-label="Note" maxlength="500" placeholder="Note"></div>`):''}
 <div class="tabs">${Object.entries(tabs).map(([k,v])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${v}</button>`).join('')}</div>${pane[tab]()}`};
 document.addEventListener('input',ev=>{if(ev.target.id!=='find')return;
@@ -156,6 +163,8 @@ return}
 if(b.dataset.client){at=+b.dataset.client;tab='problems';$('error').textContent='';return first()}
 if(b.dataset.tab){tab=b.dataset.tab;return draw()}
 if('unfold' in b.dataset){const s=all[at].state,ids=[...s.open||[],...s.settled||[]].map(x=>x.id),on=!ids.every(id=>unfolded.has(id));for(const id of ids)unfolded[on?'add':'delete'](id);return draw()}
+if(ev.detail>1&&(b.dataset.ids||b.dataset.start==='over'))return; // a double click is not a yes
+if(b.dataset.ids&&!b.dataset.sure){b.dataset.sure=1;b.textContent=`Yes, ${b.textContent[0].toLowerCase()+b.textContent.slice(1)}`;return}
 const client=all[at].client,i=at;let out;
 if('upload' in b.dataset){
 const f=$('file').files[0];
@@ -164,7 +173,6 @@ out=await call('/api/statement',{client,file:await f.text()});
 if(out)$('kept').textContent=`Saved ${out.lines} lines from ${out.month}.`;
 return}
 if('start' in b.dataset){const over=b.dataset.start==='over';
-if(over&&ev.detail>1)return; // a double click is not a yes
 if(over&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Yes, wipe it and start over';return}
 out=await call('/api/start',{client,over,steps:$('steps').value})}
 else{
