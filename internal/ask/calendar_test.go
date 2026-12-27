@@ -18,6 +18,8 @@ func TestCalendar(t *testing.T) {
 		"day before yesterday": "2026-12-25 2026-12-26",
 		"last 15 days":         "2026-12-13 2026-12-28",
 		"past fifteen days":    "2026-12-13 2026-12-28",
+		"last couple of weeks": "2026-12-14 2026-12-28",
+		"yesterday's":          "2026-12-26 2026-12-27",
 		"past week":            "2026-12-21 2026-12-28",
 		"past 2 months":        "2026-10-28 2026-12-28",
 		"3 days ago":           "2026-12-24 2026-12-25",
@@ -27,7 +29,6 @@ func TestCalendar(t *testing.T) {
 		"last month":           "2026-11-01 2026-12-01",
 		"Tuesday":              "2026-12-22 2026-12-23",
 		"last Sunday":          "2026-12-20 2026-12-21",
-		"ever":                 "0001-01-01 2026-12-28",
 	} {
 		words := strings.Fields(text)
 		s, ok := sunday.read(words, 0)

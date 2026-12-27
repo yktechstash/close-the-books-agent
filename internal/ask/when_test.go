@@ -12,7 +12,8 @@ type whenCase struct{ text, period, rest string }
 
 func testWhen(t *testing.T, now time.Time, cases []whenCase) {
 	for _, c := range cases {
-		p, rest := When(c.text, now)
+		p, rest, err := When(c.text, now)
+		require.NoError(t, err, c.text)
 		require.Equal(t, c.period, p.From.Format(time.DateOnly)+" "+p.Until.Format(time.DateOnly), c.text)
 		require.Equal(t, c.rest, rest, c.text)
 		require.Equal(t, now.Location(), p.Until.Location(), c.text)
@@ -41,11 +42,12 @@ func TestWhen(t *testing.T) {
 		{"last Sunday", "2026-12-20 2026-12-21", ""},
 		{"since Friday", "2026-12-25 2026-12-28", ""},
 		{"before yesterday", "0001-01-01 2026-12-26", ""},
-		{"has it ever been wrong", "0001-01-01 2026-12-28", "has it been wrong"},
+		{"has it ever been wrong", "0001-01-01 2026-12-28", "has it ever been wrong"},
 	})
 	testWhen(t, time.Date(2026, 5, 31, 9, 0, 0, 0, dubai), []whenCase{{"since 3 months ago", "2026-02-28 2026-06-01", ""}})
 
-	p, rest := When("what happened every 3 days?", now)
+	p, rest, err := When("what happened every 3 days?", now)
+	require.NoError(t, err)
 	require.Equal(t, Period{From: time.Date(2026, 12, 13, 0, 0, 0, 0, dubai), Until: time.Date(2026, 12, 28, 0, 0, 0, 0, dubai)}, p)
 	require.Equal(t, "what happened every 3 days?", rest)
 }
