@@ -51,6 +51,9 @@ func (c calendar) span(words []string, i int) (span, bool) {
 			if isDate {
 				first.Period, ok = d.begun(c, c.now)
 			}
+			if isWeekday(at(words, next+1)) && !end.From.After(first.From) {
+				end.Until = end.Until.AddDate(0, 0, 7) // Friday to Sunday
+			}
 			return span{Period{From: first.From, Until: end.Until}, next + 1 + end.words - i, true}, ok && first.From.Before(end.Until)
 		}
 	}

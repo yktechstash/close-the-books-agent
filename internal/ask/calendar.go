@@ -104,6 +104,10 @@ func (c calendar) read(words []string, i int) (span, bool) {
 	return span{}, false
 }
 
+func isWeekday(word string) bool {
+	return slices.Contains(strings.Fields("monday tuesday wednesday thursday friday saturday sunday"), word)
+}
+
 func isUnit(word string) bool { return word == "day" || word == "week" || word == "month" }
 
 var numbers = strings.Fields("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen")

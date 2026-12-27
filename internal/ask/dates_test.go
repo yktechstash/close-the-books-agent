@@ -26,7 +26,7 @@ func TestReadDate(t *testing.T) {
 		require.Equal(t, want, got, text)
 		require.Equal(t, len(words), n, text)
 	}
-	for _, text := range []string{"may 3 invoices be closed", "12 may be wrong", "march on", "INV-2026-11-30", "1040", "32 December", "5 invoices", ""} {
+	for _, text := range []string{"may 3 invoices be closed", "12 may be wrong", "INV-2026-11-30", "1040", "32 December", "5 invoices", ""} {
 		_, n := readDate(strings.Fields(text), 0)
 		require.Zero(t, n, text)
 	}

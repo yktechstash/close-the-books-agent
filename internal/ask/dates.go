@@ -71,9 +71,7 @@ func readDate(words []string, i int) (d date, n int) {
 		d.year = year
 		n++
 	}
-	w := at(words, i)
-	name := d.from == 0 && (w == "jan" || w == "april" || w == "june")
-	if (w == "may" || w == "march" || name) && d.year == 0 && !isMonth(words, i, n) {
+	if d.year == 0 && !isMonth(words, i, n) {
 		return date{}, 0 // may I, we march on, did June approve it
 	}
 	return d, n
@@ -94,15 +92,24 @@ func lastDay(words []string, i int) (day, n int) {
 
 // isRecord says whether the number after a word is no day, as in invoice 12.
 func isRecord(word string) bool {
-	return slices.Contains([]string{"invoice", "invoices", "bill", "bills", "payout", "po", "number", "no"}, word)
+	return slices.Contains([]string{"invoice", "invoices", "bills", "po", "number", "no"}, word)
 }
 
-// isMonth says whether May or June, which are also a verb and a name, stands where only a month can.
+// isMonth says whether a month is meant, because some are also a verb or a name.
 func isMonth(words []string, i, n int) bool {
-	said := []string{"in", "on", "since", "from", "between", "during", "after", "before", "until", "till", "for", "of"}
-	return slices.Contains(said, at(words, i-1)) ||
-		isTo(at(words, i-1)) && monthOf(at(words, i-2)) > 0 ||
-		isTo(at(words, i+n)) && monthOf(at(words, i+n+1)) > 0
+	before, after := at(words, i-1), at(words, i+n)
+	switch at(words, i) {
+	case "may":
+		said := strings.Fields("in on since from between during after before until till for of last this")
+		return slices.Contains(said, before) ||
+			isTo(before) && monthOf(at(words, i-2)) > 0 ||
+			isTo(after) && monthOf(at(words, i+n+1)) > 0
+	case "march":
+		return !slices.Contains(strings.Fields("to will we they must should"), before)
+	case "jan", "april", "june", "august":
+		return n > 1 || !slices.Contains(strings.Fields("did has had does was is"), before) && !strings.HasSuffix(after, "ed")
+	}
+	return true
 }
 
 // days reads 5, 5th or 1-10.

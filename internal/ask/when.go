@@ -11,7 +11,7 @@ import (
 const usual = 15 // days, when a question names no time
 
 // leads are words before a time that say nothing without it.
-var leads = strings.Fields("in on over during for between since from after until till before")
+var leads = strings.Fields("in on over during for between since from after until till through before")
 
 // ErrUnclear means that a question has to be asked in another way.
 var ErrUnclear = errors.New("the question is not clear")
@@ -33,11 +33,15 @@ func When(text string, now time.Time) (Period, string, error) {
 		}
 		return Period{From: c.day(1 - usual), Until: c.day(1)}, text, nil
 	}
-	switch b := before(words, i); {
+	b := before(words, i)
+	if of := strings.Fields("start beginning middle end week"); b == "of" && slices.Contains(of, at(words, slices.Index(words[:i], "of")-1)) {
+		return Period{}, "", fmt.Errorf("%w: use dates instead of the start or end of a time", ErrUnclear)
+	}
+	switch {
 	case s.ends:
 	case b == "since", b == "after": // but fixes from last month are only of that month
 		s.Until = c.day(1)
-	case b == "until", b == "till":
+	case b == "until", b == "till", b == "through", b == "to" && slices.Contains(words[:i], "up"):
 		s.From = time.Time{}
 	case b == "before":
 		s.From, s.Until = time.Time{}, s.From
@@ -52,7 +56,7 @@ func When(text string, now time.Time) (Period, string, error) {
 		i, s.words = i-1, s.words+1
 	}
 	words = slices.Delete(words, i, i+s.words)
-	if _, more, _ := c.first(words); more.words > 0 || isTo(at(words, i-1)) || isTo(at(words, i)) && at(words, i) != "and" {
+	if _, more, _ := c.first(words); more.words > 0 {
 		return Period{}, "", fmt.Errorf("%w: it seems to name more than one time", ErrUnclear)
 	}
 	s.Said = true
