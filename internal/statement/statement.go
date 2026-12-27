@@ -92,3 +92,18 @@ func Read(file io.Reader, currency string) ([]books.BankLine, error) {
 	}
 	return out, nil
 }
+
+// During returns the lines that fall in the month. A statement with none is
+// refused, because it is for another month or its dates were read wrongly.
+func During(m books.Month, lines []books.BankLine) ([]books.BankLine, error) {
+	var out []books.BankLine
+	for _, l := range lines {
+		if m.Contains(l.Date) {
+			out = append(out, l)
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no line on this statement is from %s", m.Start.Format("January 2006"))
+	}
+	return out, nil
+}
