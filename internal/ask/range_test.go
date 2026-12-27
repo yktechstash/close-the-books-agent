@@ -54,7 +54,7 @@ func TestRanges(t *testing.T) {
 	now := time.Date(2026, 12, 27, 1, 30, 0, 0, dubai)
 	for _, text := range []string{
 		"may 3 invoices be closed", "invoice 12 may be wrong", "did they agree to march", "invoice INV-2026-11-30", "who approved 1040",
-		"did June reject it", "the year end accrual", "the 2nd payout", "the Christmas party invoice", "invoice 2026", "what happened to invoices 12 and 15",
+		"did June reject it", "the year end accrual", "what happened to the 2nd payout", "the Christmas party invoice", "invoice 2026", "what happened to invoices 12 and 15",
 	} {
 		p, rest, err := When(text, now)
 		require.NoError(t, err, text)
@@ -65,7 +65,7 @@ func TestRanges(t *testing.T) {
 		"on 30 February", "10 December to 1 December", "from today to yesterday", "since 5 December 2030",
 		"this week and last week", "on Friday last week", "in November last month", "from 1 December to Friday 11 December",
 		"since the end of November", "the week of 7 December", "list of changes at the end of November",
-		"from 1 December to the end of the month", "in Q4", "last night", "since Christmas", "in 2026", "on 12/5", "on the 5th", "in the last 2 hours", "1 December to the present",
+		"from 1 December to the end of the month", "in Q4", "last night", "at the weekend", "in the last hour", "changes for 12/5", "since Christmas", "in 2026", "on 12/5", "on the 5th", "in the last 2 hours", "1 December to the present",
 	} {
 		_, _, err := When(text, now)
 		require.ErrorIs(t, err, ErrUnclear, text)

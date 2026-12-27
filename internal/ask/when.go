@@ -17,9 +17,10 @@ var leads = strings.Fields("in on over during for between since from after until
 // unread is a time that is not supported. Ignoring it would answer for other days.
 var unread = regexp.MustCompile(`(?i)(^|\s)(` + strings.Join([]string{
 	`(in|during|for|of|since|from|until) 202\d`,
-	`(on|since|until|before|after|by|to) (the )?(\d{1,2}/\d{1,2}(/\d+)?|\d+(st|nd|rd|th)|christmas|easter|present|end of)`,
+	`(on|since|until|before|after|by) (the )?\d+(st|nd|rd|th)`,
+	`(in|on|at|for|over|from|since|until|before|after|by|to) (the )?(\d{1,2}/\d{1,2}(/\d+)?|christmas|easter|present|end of|weekend)`,
 	`(this|last|past|next) (quarter|night|morning|evening|fortnight|weekend)`,
-	`(last|past) \S+ (hours|quarters|weekends|fortnights)`,
+	`(last|past) (\S+ )?(hours?|quarters|weekends|fortnights)`,
 	`q[1-4]`, `ago`,
 }, "|") + `)([\s.,;?!]|$)`)
 
