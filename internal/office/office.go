@@ -154,15 +154,15 @@ func (o *Office) discard(ctx context.Context, id string, m books.Month, by strin
 	}}); err != nil {
 		return err
 	}
-	// Its agent goes too, because what it asked about is gone. A new one starts fresh.
-	if err := o.Temporal.TerminateWorkflow(ctx, closing.AgentID(id), "", "started over"); err != nil && !notFound(err) {
-		return err
-	}
 	err = o.Temporal.TerminateWorkflow(ctx, id, run, "started over")
 	if notFound(err) && info.Status == enums.WORKFLOW_EXECUTION_STATUS_RUNNING {
 		return errStarted // someone else ended it just now, and may have begun again
 	}
-	if notFound(err) {
+	if err != nil && !notFound(err) {
+		return err
+	}
+	// Its agent goes too, because what it asked about is gone. A new one starts fresh.
+	if err = o.Temporal.TerminateWorkflow(ctx, closing.AgentID(id), "", "started over"); notFound(err) {
 		return nil
 	}
 	return err
