@@ -38,6 +38,9 @@ type Office struct {
 	Live     map[string]Read // for clients whose records are read at that moment instead
 	// Grow adds the records that are new by now to the month of an invented client.
 	Grow map[string]func(m books.Month, now time.Time) books.Month
+	// Send emails the people of the firm, once for each id. Without it, questions only go into the history.
+	Send func(ctx context.Context, id, subject, text string) error
+	Site string // the address for the email
 	// SaveStatement keeps the bank lines of a client in Live.
 	SaveStatement func(ctx context.Context, m books.Month, by string) error
 }

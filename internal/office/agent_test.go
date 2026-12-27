@@ -1,6 +1,8 @@
 package office
 
 import (
+	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -24,6 +26,15 @@ func TestTheAgentWorksThroughAMonth(t *testing.T) {
 	t.Cleanup(func() { _ = server.Stop() })
 	month := sample.Firm()[1].Month
 	o := &Office{Temporal: server.Client(), Ledger: ledger.NewMemory(), Clients: []books.Month{month}}
+	var subjects []string
+	o.Send = func(_ context.Context, _, subject, text string) error {
+		subjects = append(subjects, subject)
+		if len(subjects) == 1 {
+			return errors.New("the mail server is away")
+		}
+		require.Contains(t, text, "2. ")
+		return nil
+	}
 	w := o.Worker()
 	require.NoError(t, w.Start())
 	t.Cleanup(w.Stop)
@@ -69,6 +80,7 @@ func TestTheAgentWorksThroughAMonth(t *testing.T) {
 		}
 	}
 	require.Equal(t, []int{2, 2}, []int{asked, followed})
+	require.Equal(t, []string{"Harbor Coffee: 2 new questions", "Harbor Coffee: 2 new questions"}, subjects, "one email, with one retry")
 
 	// A month end that broke tells it nothing.
 	broken, old := sample.Firm()[2].Month, sample.Firm()[0].Month

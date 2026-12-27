@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"time"
 
 	"go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 
@@ -21,6 +23,9 @@ import (
 
 // lookPatience is how long the agent waits for a check that is under way.
 const lookPatience = 20 * time.Second
+
+// sendTries is how often the agent tries to send an email.
+const sendTries = 4
 
 // Look implements agent.Desk.
 func (o *Office) Look(ctx context.Context, name string, month time.Time) (agent.Sight, error) {
@@ -117,5 +122,17 @@ func (o *Office) Tell(ctx context.Context, n agent.News) error {
 	if len(lines) == 0 {
 		return nil
 	}
-	return o.Ledger.Remember(ctx, lines)
+	if err := o.Ledger.Remember(ctx, lines); err != nil {
+		return err
+	}
+	subject, text := letter(n, m.Currency, o.Site)
+	if o.Send == nil || subject == "" {
+		return nil
+	}
+	err = o.Send(ctx, fmt.Sprintf("%s/%d", n.Key, n.Look), subject, text)
+	if err != nil && activity.GetInfo(ctx).Attempt >= sendTries {
+		log.Printf("%s: gave up on an email: %v", m.Client, err)
+		return nil // the agent goes on, and its questions are in the history
+	}
+	return err
 }
