@@ -9,6 +9,7 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/explain"
 	"github.com/yktechstash/close-the-books-agent/internal/flow"
 	"github.com/yktechstash/close-the-books-agent/internal/recon"
+	"github.com/yktechstash/close-the-books-agent/internal/signin"
 )
 
 // Request starts a month end. It carries the firm's states, so a month end that
@@ -21,10 +22,11 @@ type Request struct {
 // Decision is one person's move, for some of the exceptions or for the month.
 // Each exception gets its own line in the audit trail.
 type Decision struct {
-	By   string   `json:"by"`
-	Move string   `json:"move"` // a move from the firm's flow, such as "approve"
-	On   []string `json:"on"`   // exception IDs, or empty to move the month itself
-	Note string   `json:"note"`
+	By   string      `json:"by"`
+	Role signin.Role `json:"role,omitempty"` // what the person may do, when they signed in
+	Move string      `json:"move"`           // a move from the firm's flow, such as "approve"
+	On   []string    `json:"on"`             // exception IDs, or empty to move the month itself
+	Note string      `json:"note"`
 }
 
 // Event is one line of the audit trail. From and To are equal when a move was
