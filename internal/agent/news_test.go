@@ -1,13 +1,17 @@
 package agent
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/yktechstash/close-the-books-agent/internal/books"
+	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/investigate"
+	"github.com/yktechstash/close-the-books-agent/internal/sample"
 )
 
 // about makes a case from IDs such as "missing:ch_5@a", which is about record ch_5.
@@ -54,4 +58,19 @@ func TestTake(t *testing.T) {
 		s.take(Sight{}, time.Now())
 	}
 	require.Len(t, s.Asked, remembers)
+}
+
+// One lost payout can be wrong in the books and at the bank.
+func TestTwoProblemsWithOnePayout(t *testing.T) {
+	m := sample.Firm()[0].Month
+	m.Bank = append(m.Bank[:1:1], m.Bank[2:]...)
+	m.Entries = slices.DeleteFunc(slices.Clone(m.Entries), func(e books.Entry) bool { return e.ID == "qb_po_2" })
+	r, err := check.Run(m)
+	require.NoError(t, err)
+	var s State
+	for _, asked := range []int{2, 0, 0} {
+		n := s.take(Sight{Cases: investigate.Look(m, r, m.End.AddDate(0, 0, 9))}, time.Now())
+		require.Len(t, n.Asked, asked)
+		require.Equal(t, 2, n.Waiting)
+	}
 }
