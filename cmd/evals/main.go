@@ -1,5 +1,5 @@
 // Command evals asks the model every question in questions.json and marks what
-// it understood. It needs a model server, such as llama.cpp's.
+// it understood. The settings in docs/deploy.md say which model.
 package main
 
 import (
@@ -7,7 +7,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -39,14 +38,11 @@ const (
 var today = time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC)
 
 func main() {
-	url := flag.String("model", "http://127.0.0.1:8080/v1", "the address of the model server")
-	name := flag.String("name", "", "the name of the model, for a server that has several")
-	flag.Parse()
 	var all []test
 	if err := json.Unmarshal(questions, &all); err != nil {
 		log.Fatal(err)
 	}
-	m := model.Model{URL: *url, Name: *name, Key: os.Getenv("MODEL_KEY")}
+	m := model.Settings(os.Getenv)
 	var right, count [2]int // questions, then traps
 	var slowest time.Duration
 	for _, t := range all {
