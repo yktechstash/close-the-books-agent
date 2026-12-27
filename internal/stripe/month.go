@@ -25,20 +25,23 @@ type payout struct {
 func (p payout) id() string { return p.ID }
 
 // Month returns the month with its Stripe side filled in: everything that moved
-// in the month, and everything inside the payouts sent in it.
+// in the month, and everything inside the payouts that were sent or arrived in it.
 func (c *Client) Month(ctx context.Context, m books.Month) (books.Month, error) {
-	during := url.Values{
-		"created[gte]": {strconv.FormatInt(m.Start.Unix(), 10)},
-		"created[lt]":  {strconv.FormatInt(m.End.Unix(), 10)},
-	}
+	start, end := strconv.FormatInt(m.Start.Unix(), 10), strconv.FormatInt(m.End.Unix(), 10)
+	during := url.Values{"created[gte]": {start}, "created[lt]": {end}}
 	payouts, err := list[payout](ctx, c, "/v1/payouts", during)
+	if err != nil {
+		return books.Month{}, err
+	}
+	// Those sent just before the month are on its bank statement.
+	earlier, err := list[payout](ctx, c, "/v1/payouts", url.Values{"created[lt]": {start}, "arrival_date[gte]": {start}})
 	if err != nil {
 		return books.Month{}, err
 	}
 	r := reader{client: c, currency: m.Currency, invoices: map[string]string{}}
 	m.Items, m.Payouts = nil, nil
 	seen := map[string]bool{} // movements that are already in the month
-	for _, p := range payouts {
+	for _, p := range append(earlier, payouts...) {
 		sent, err := r.payout(p)
 		if err != nil {
 			return books.Month{}, fmt.Errorf("payout %s: %w", p.ID, err)

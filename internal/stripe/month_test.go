@@ -17,8 +17,10 @@ const (
 	inside = refund + `,
 		{"id":"txn_1","type":"charge","amount":4210,"fee":214,"currency":"sgd","created":1795953600,"source":{"id":"ch_1","metadata":{"invoice":"T-1001"}}},
 		{"id":"txn_5","type":"payout","amount":-2996,"currency":"sgd","created":1798718400,"source":"po_1"}`
-	moved = refund + `,{"id":"txn_6","type":"payment","amount":900,"fee":60,"currency":"sgd","created":1798718400,"source":{"id":"py_1"}}`
-	sent  = `{"id":"po_1","amount":2996,"currency":"sgd","created":1798718400,"arrival_date":1798804800,"automatic":true,"status":"paid"}`
+	before = `{"id":"po_0","amount":500,"currency":"sgd","created":1795953600,"arrival_date":1796126400,"automatic":true,"status":"paid"}`
+	first  = `{"id":"txn_0","type":"charge","amount":500,"currency":"sgd","created":1795953600,"source":{"id":"ch_0"}}`
+	moved  = refund + `,{"id":"txn_6","type":"payment","amount":900,"fee":60,"currency":"sgd","created":1798718400,"source":{"id":"py_1"}}`
+	sent   = `{"id":"po_1","amount":2996,"currency":"sgd","created":1798718400,"arrival_date":1798804800,"automatic":true,"status":"paid"}`
 )
 
 // december reads a month from a stand-in for Stripe, after changing some of its answers.
@@ -29,6 +31,10 @@ func december(t *testing.T, change ...string) (books.Month, error) {
 		during := q.Get("created[gte]") == "1796083200" && q.Get("created[lt]") == "1798761600"
 		whole := q.Get("expand[]") == "data.source" // without it, sources are only IDs
 		switch {
+		case r.URL.Path == "/v1/payouts" && q.Get("created[lt]") == "1796083200" && q.Get("arrival_date[gte]") == "1796083200":
+			body = before
+		case q.Get("payout") == "po_0" && whole:
+			body = first
 		case r.URL.Path == "/v1/payouts" && during:
 			body = sent
 		case q.Get("payout") == "po_1" && whole:
@@ -48,12 +54,17 @@ func december(t *testing.T, change ...string) (books.Month, error) {
 func TestAMonthFromStripe(t *testing.T) {
 	m, err := december(t)
 	require.NoError(t, err)
-	require.NoError(t, check.Verify(m), "the payout equals what is inside it")
+	require.NoError(t, check.Verify(m), "each payout equals what is inside it")
+	m.Bank = []books.BankLine{{ID: "b", Description: "STRIPE po_0", Amount: 5_000_000, Date: m.Start}}
+	r, err := check.Run(m)
+	require.NoError(t, err)
+	require.Len(t, r.BankMatches, 1, "sent in November, but received in December")
 	var got []string
 	for _, i := range m.Items {
 		got = append(got, strings.Join([]string{i.ID, i.Reference, i.PayoutID, i.Created.Format(time.DateOnly)}, " "))
 	}
 	require.Equal(t, []string{
+		"ch_0  po_0 2026-11-29",
 		"re_1 T-1001 po_1 2026-12-31", // in both lists, but counted once
 		"ch_1 T-1001 po_1 2026-11-29", // from an earlier month
 		"py_1   2026-12-31",           // not paid out yet
