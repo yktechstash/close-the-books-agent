@@ -100,8 +100,8 @@ func isMonth(words []string, i, n int) bool {
 	before, after := at(words, i-1), at(words, i+n)
 	switch at(words, i) {
 	case "may":
-		said := strings.Fields("in on since from between during after before until till for of last this")
-		return slices.Contains(said, before) ||
+		said := strings.Fields("in on since from between during after before until till for of last this the")
+		return slices.Contains(said, before) || n == 1 && strings.HasSuffix(after, "s") ||
 			isTo(before) && monthOf(at(words, i-2)) > 0 ||
 			isTo(after) && monthOf(at(words, i+n+1)) > 0
 	case "march":

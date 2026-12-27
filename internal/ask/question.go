@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,8 +88,22 @@ var form = map[string]any{
 	},
 }
 
-// record is an ID, reference or amount: anything with a digit in it.
-var record = regexp.MustCompile(`[\w.,#-]*\d[\w.,-]*`)
+// record finds an ID, reference or amount: a word with a digit in it, but not a
+// count, as in 2 invoices.
+func record(words []string) string {
+	for i, w := range words {
+		w = strings.Trim(w, `.,;:?!"'()`)
+		id := strings.Trim(w, "#$")
+		_, err := strconv.Atoi(id)
+		counts := err == nil && len(id) < 3 && id == w && !isRecord(at(words, i-1))
+		if strings.ContainsAny(id, "0123456789") && !counts {
+			return id
+		}
+	}
+	return ""
+}
+
+var not = regexp.MustCompile(`(?i)\b(not|never|\w+n['’]?t)\b`)
 
 // parts are the words that ask for one part of what happened.
 var parts = []struct {
@@ -98,13 +113,13 @@ var parts = []struct {
 	{Restarts, regexp.MustCompile(`(?i)\b(start(ed|ing)?|beg[iau]n|redone) (\w+ ){0,4}(over|again|afresh)\b|\bstart-?overs?\b|\brestart|\bredo(ne)?\b|\breset\b`)},
 	{Decisions, regexp.MustCompile(`(?i)\bwho\b|\b(approv|reject|dismiss|decid|decision|sign(ed)? off|accept|declin|overrul)`)},
 	{Solved, regexp.MustCompile(`(?i)\b(fix|solv|resolv|clear(ed)?\b|correct(ed|ion)|sorted|went away|go away)`)},
-	{New, regexp.MustCompile(`(?i)\b(new|find|found|flag|detect|spot|appear|came up|come up|turn(ed)? up|pick(ed)? up|show(ed)? up|went wrong|discover|catch|caught)`)},
+	{New, regexp.MustCompile(`(?i)\b(new\b|finds?\b|found|flag|detect|spot|appear|came up|come up|turn(ed)? up|pick(ed)? up|show(ed)? up|went wrong|discover|caught)`)},
 }
 
 // part picks the first part whose words are in the text.
 func part(text string) string {
 	for _, p := range parts {
-		if p.words.MatchString(text) {
+		if p.words.MatchString(text) && !(p.only == Solved && not.MatchString(text)) { // not fixed
 			return p.only
 		}
 	}
@@ -121,13 +136,15 @@ func Understand(ctx context.Context, m Model, text string, now time.Time) (Quest
 	}
 	var q Question
 	err = m.Fill(ctx, rules, strings.TrimSpace(text), form, &q)
-	if errors.Is(err, model.ErrAway) && (when.Said || part(rest) != Everything) {
+	find := record(strings.Fields(rest))
+	if errors.Is(err, model.ErrAway) && (when.Said || find != "" || part(rest) != Everything) {
 		q.About, q.Guessed, err = Past, true, nil // these words nearly always ask about the past
 	}
 	if err != nil {
 		return Question{}, err
 	}
-	if !strings.Contains(strings.ToLower(text), strings.ToLower(q.Person)) {
+	named := slices.ContainsFunc(strings.Fields(text), func(w string) bool { return plain(w) == plain(strings.Split(q.Person+" ", " ")[0]) })
+	if !named || slices.Contains(strings.Fields("i me we us you who anyone someone"), plain(q.Person)) {
 		q.Person = "" // it made the name up
 	}
 	q.Period = when
@@ -135,6 +152,6 @@ func Understand(ctx context.Context, m Model, text string, now time.Time) (Quest
 		q.About = Past // now has no dates
 	}
 	q.Only = part(rest)
-	q.Find = strings.Trim(record.FindString(rest), ".,#-")
+	q.Find = find
 	return q, nil
 }

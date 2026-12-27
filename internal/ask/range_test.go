@@ -35,6 +35,8 @@ func TestRanges(t *testing.T) {
 		{"what happened to yesterday's payment", "2026-12-26 2026-12-27", "what happened to payment"},
 		{"from Friday to Sunday", "2026-12-25 2026-12-28", ""},
 		{"up to yesterday", "0001-01-01 2026-12-27", "up to"},
+		{"the May invoices", "2026-05-01 2026-06-01", "invoices"},
+		{"this year", "2026-01-01 2027-01-01", ""},
 		{"June payments", "2026-06-01 2026-07-01", "payments"},
 		{"payout 3 December", "2026-12-03 2026-12-04", "payout"},
 		{"December 5 to 10", "2026-12-05 2026-12-11", ""},
@@ -60,7 +62,8 @@ func TestRanges(t *testing.T) {
 	for _, text := range []string{
 		"on 30 February", "10 December to 1 December", "from today to yesterday", "since 5 December 2030",
 		"this week and last week", "on Friday last week", "in November last month", "from 1 December to Friday 11 December",
-		"since the end of November", "the week of 7 December",
+		"since the end of November", "the week of 7 December", "list of changes at the end of November",
+		"from 1 December to the end of the month", "in Q4", "in 2026", "on 12/5", "on the 5th", "in the last 2 hours", "1 December to the present",
 	} {
 		_, _, err := When(text, now)
 		require.ErrorIs(t, err, ErrUnclear, text)
