@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/yktechstash/close-the-books-agent/flows"
+	"github.com/yktechstash/close-the-books-agent/internal/agent"
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
@@ -26,12 +27,14 @@ var page []byte
 const (
 	limit    = 50 * time.Second // for one request
 	patience = 15 * time.Second // for a month end that is still working
+	agentLag = 5 * time.Second  // for the agent, which goes on at the next visit if it takes longer
 )
 
 // status is one client and its month end, which is null until it starts.
 type status struct {
 	Client  string         `json:"client"`
 	State   *closing.State `json:"state"`
+	Agent   *agent.State   `json:"agent"`             // what the agent asked, or null if this client has none
 	Problem string         `json:"problem,omitempty"` // why there is no state to show
 	// For a real client, the month whose bank statement can be uploaded.
 	Month    string `json:"month,omitempty"`
@@ -92,12 +95,16 @@ func start(ctx context.Context, o *office.Office, q startRequest) (any, error) {
 	}
 	who, ok := ctx.Value(memberKey{}).(signin.Member)
 	if ok && q.Over && who.Role != signin.Partner {
-		return nil, office.Refuse("starting over clears the audit trail, so it needs a partner")
+		return nil, office.Refuse("starting over throws away every fix, so it needs a partner")
 	}
 	if err := o.Start(ctx, q.Client, set, q.Over, cmp.Or(who.Email, "someone")); err != nil {
 		return nil, err
 	}
-	return now(ctx, o, q.Client)
+	began := time.Now()
+	if err := o.Wake(ctx, q.Client); err != nil { // the month end works without its agent
+		log.Printf("%s: the agent did not wake: %v", q.Client, err)
+	}
+	return since(ctx, o, q.Client, began, agentLag)
 }
 
 type decideRequest struct {
@@ -106,10 +113,11 @@ type decideRequest struct {
 }
 
 func decide(ctx context.Context, o *office.Office, q decideRequest) (any, error) {
+	began := time.Now()
 	if err := o.Decide(ctx, q.Client, signed(ctx, q.Decision)); err != nil {
 		return nil, err
 	}
-	return now(ctx, o, q.Client)
+	return since(ctx, o, q.Client, began, agentLag) // the month end has woken the agent
 }
 
 // signed puts the member's own name and role on a decision. A browser cannot
@@ -123,8 +131,18 @@ func signed(ctx context.Context, d closing.Decision) closing.Decision {
 }
 
 func now(ctx context.Context, o *office.Office, name string) (status, error) {
+	return since(ctx, o, name, time.Time{}, 0)
+}
+
+// since waits a little until the agent has looked after a moment, so that the
+// page shows what it makes of the news.
+func since(ctx context.Context, o *office.Office, name string, began time.Time, lag time.Duration) (status, error) {
+	helper, err := o.Agent(ctx, name, began, lag)
+	if err != nil { // the page works without it
+		log.Printf("%s: the agent did not answer: %v", name, err)
+	}
 	state, err := o.State(ctx, name, patience)
-	out := status{Client: name, State: state}
+	out := status{Client: name, State: state, Agent: helper}
 	i := slices.IndexFunc(o.Clients, func(m books.Month) bool { return m.Client == name })
 	if i >= 0 {
 		out.Currency = o.Clients[i].Currency

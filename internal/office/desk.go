@@ -104,10 +104,12 @@ func (o *Office) Tell(ctx context.Context, n agent.News) error {
 	var lines []history.Event
 	add := func(kind history.Kind, all []agent.Question, at func(agent.Question) time.Time) {
 		for i, q := range all {
-			lines = append(lines, history.Event{
-				ID: fmt.Sprintf("%s/%d/%s/%d", n.Key, n.Look, kind, i), Client: m.Client, Month: m.Start, At: at(q), By: "agent",
-				Kind: kind, Exception: q.Parts[0].ID, Title: q.Title, Effect: q.Effect, Note: q.Next, Open: n.Waiting,
-			})
+			for j, part := range q.Parts {
+				lines = append(lines, history.Event{
+					ID: fmt.Sprintf("%s/%d/%s/%d/%d", n.Key, n.Look, kind, i, j), Client: m.Client, Month: m.Start, At: at(q), By: "agent",
+					Kind: kind, Exception: part.ID, Title: part.Title, Effect: part.Effect, Note: q.Next, Open: n.Waiting,
+				})
+			}
 		}
 	}
 	add(history.Followed, n.Settled, func(q agent.Question) time.Time { return q.Settled })

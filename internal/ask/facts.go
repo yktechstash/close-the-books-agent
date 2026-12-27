@@ -102,8 +102,17 @@ func problem(e history.Event) string { id, _, _ := strings.Cut(e.Exception, "@")
 // facts counts the lines.
 func facts(lines []history.Event) (out []string) {
 	count := map[history.Kind]int{}
+	type about struct {
+		kind    history.Kind
+		problem string
+	}
+	seen := map[about]bool{}
 	for _, e := range lines {
-		count[e.Kind]++
+		// The agent asks again when a problem changes, but it is still one problem.
+		if a := (about{e.Kind, problem(e)}); e.Kind != history.Asked && e.Kind != history.Followed || !seen[a] {
+			seen[a] = true
+			count[e.Kind]++
+		}
 	}
 	for _, f := range []struct {
 		kind      history.Kind
@@ -117,6 +126,8 @@ func facts(lines []history.Event) (out []string) {
 		{history.Refused, "1 decision could not be carried out.", "%d decisions could not be carried out."},
 		{history.MonthMoved, "The month end moved on once.", "The month end moved on %d times."},
 		{history.StartedOver, "The month end was started over once.", "The month end was started over %d times."},
+		{history.Asked, "The agent asked people about 1 problem.", "The agent asked people about %d problems."},
+		{history.Followed, "1 problem that the agent asked about was settled.", "%d problems that the agent asked about were settled."},
 		{history.Reminded, "1 reminder was sent.", "%d reminders were sent."},
 	} {
 		switch n := count[f.kind]; {
