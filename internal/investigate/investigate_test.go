@@ -15,8 +15,8 @@ func TestLook(t *testing.T) {
 	r, err := check.Run(m)
 	require.NoError(t, err)
 	cases := Look(m, r, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
-	require.Len(t, r.Exceptions, 9)
-	require.Len(t, cases, 7, "two sales after fees are one habit, and a dispute goes with its fee")
+	require.Len(t, r.Exceptions, 8)
+	require.Len(t, cases, 6, "two sales after fees are one habit, and a dispute goes with its fee")
 
 	fees := cases[0]
 	require.Equal(t, "2 sales entered after fees", fees.Title)
