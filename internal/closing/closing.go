@@ -41,6 +41,9 @@ func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	if err := r.check(ctx); err != nil {
 		return r.state, err
 	}
+	if err := r.save(ctx); err != nil {
+		return r.state, err
+	}
 	r.busy = false
 
 	err = r.wait(ctx)
@@ -72,7 +75,9 @@ func (r *run) wait(ctx workflow.Context) error {
 		}
 		move, _ := r.automatic()
 		r.busy = true
-		err = r.moveMonth(ctx, agent, move, "")
+		if err = r.moveMonth(ctx, agent, move, ""); err == nil {
+			err = r.save(ctx)
+		}
 		r.busy = false
 		if err != nil {
 			return err
