@@ -34,14 +34,14 @@ func TestTell(t *testing.T) {
 	require.Equal(t, "Fable Print Shop, 13 to 27 December 2026", a.Title)
 	require.Equal(t, []string{
 		"1 problem was found.", "1 problem went away.", "People made 1 decision about a problem.",
-		"The books for December 2026 went from USD 20.00 too low to USD 0.00 off, with 0 still to decide.",
+		"At the last check, on 15 December, the books for December 2026 were USD 0.00 off, with 0 still to decide. They started at USD 20.00 too low.",
 	}, a.Facts)
 	require.Empty(t, a.Notes)
 	require.Len(t, a.Lines, 3)
 
 	a = tell("on 14 December", past)
 	require.Equal(t, "Fable Print Shop, 14 December 2026", a.Title)
-	require.Equal(t, []string{"1 problem was found.", "The books for December 2026 went from USD 20.00 too low to USD 35.00 too low, with 0 still to decide."}, a.Facts)
+	require.Equal(t, []string{"1 problem was found.", "At the last check, on 14 December, the books for December 2026 were USD 35.00 too low, with 0 still to decide. They started at USD 20.00 too low."}, a.Facts)
 
 	a = tell("last 2 months", past)
 	require.Equal(t, "Fable Print Shop, 28 October to 27 December 2026", a.Title)
@@ -61,9 +61,21 @@ func TestTell(t *testing.T) {
 	require.Empty(t, Tell(Question{Only: Decisions, Person: "Omar", Period: when}, b, now).Lines)
 	require.Len(t, Tell(Question{Only: Everything, Find: "fee_1", Period: when}, b, now).Facts, 3, "and nothing about the difference, which covers all records")
 	require.Equal(t, "Fable Print Shop, 10 to 27 December 2026", Tell(Question{Period: when}, b, now).Title)
+	fixed := Tell(Question{Only: Solved, Person: "Dana", Period: when}, b, now)
+	require.Equal(t, []string{"People made 1 decision about a problem."}, fixed.Facts)
+	require.Contains(t, fixed.Notes[0], "decisions by Dana")
 	usual, _, _ := When("what happened to it", now)
 	old := []history.Event{{Kind: history.Found, Exception: "missing:po_2", At: now.AddDate(0, -2, 0)}, on(26, history.Event{Kind: history.MonthMoved, By: "Dana"})}
 	require.Len(t, Tell(Question{Only: Everything, Find: "po_2", Period: usual}, Books{Past: old}, now).Lines, 1, "a record's whole story")
 	require.Equal(t, []string{"The month end moved on once."}, Tell(Question{Only: Decisions, Person: "Dana", Period: usual}, Books{Past: old}, now).Facts)
 	require.Contains(t, Tell(Question{Guessed: true, Period: when}, b, now).Notes[0], "away")
+}
+
+func TestBy(t *testing.T) {
+	priya := history.Event{By: "priya.sharma@example.com"}
+	require.True(t, by(priya, "Priya Sharma"))
+	require.True(t, by(priya, "priya"))
+	require.False(t, by(priya, "Omar"))
+	require.False(t, by(history.Event{By: "Alice"}, "Al"))
+	require.True(t, by(history.Event{By: "agent"}, ""))
 }
