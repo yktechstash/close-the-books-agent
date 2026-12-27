@@ -25,6 +25,10 @@ func TestShippedFlowsAreSafe(t *testing.T) {
 }
 
 func TestBadFilesAreRefused(t *testing.T) {
+	defaultFile, err := files.ReadFile("default.json")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for want, change := range map[string][2]string{
 		"unknown field":                    {`"needs"`, `"neds"`},
 		"must need a note":                 {`, "needs": ["note"]`, ``},

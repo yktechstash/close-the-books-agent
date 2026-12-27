@@ -50,6 +50,7 @@ type Item struct {
 
 // State is where the month end stands.
 type State struct {
+	Busy    bool           `json:"busy"` // checking the books or carrying out a decision, so about to change
 	Month   string         `json:"month"`
 	Moves   []string       `json:"moves"` // what a person can do with the month itself
 	Report  check.Report   `json:"report"`

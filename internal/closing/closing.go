@@ -26,7 +26,11 @@ func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	}
 	r := &run{client: q.Client, flows: q.Flows, busy: true, board: recon.NewBoard(q.Flows)}
 	r.state.Month = q.Flows.Month.Start
-	if err := workflow.SetQueryHandler(ctx, StateQuery, func() (State, error) { return r.state, nil }); err != nil {
+	if err := workflow.SetQueryHandler(ctx, StateQuery, func() (State, error) {
+		s := r.state
+		s.Busy = r.busy
+		return s, nil
+	}); err != nil {
 		return State{}, err
 	}
 	err := workflow.SetUpdateHandlerWithOptions(ctx, DecideUpdate, r.decide,

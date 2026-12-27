@@ -4,7 +4,7 @@ package flows
 
 import (
 	"bytes"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,8 +17,8 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/flow"
 )
 
-//go:embed default.json
-var defaultFile []byte
+//go:embed *.json
+var files embed.FS
 
 // Set is everything a firm decides about its states.
 type Set struct {
@@ -28,7 +28,16 @@ type Set struct {
 }
 
 // Default returns the flows for a firm that has not chosen its own.
-func Default() (Set, error) { return Parse(defaultFile) }
+func Default() (Set, error) { return Named("default") }
+
+// Named returns one of the flows that come with the agent, such as "partner-review".
+func Named(name string) (Set, error) {
+	file, err := files.ReadFile(name + ".json")
+	if err != nil {
+		return Set{}, fmt.Errorf("there are no steps called %q", name)
+	}
+	return Parse(file)
+}
 
 // Open reads a firm's file from disk.
 func Open(path string) (Set, error) {
