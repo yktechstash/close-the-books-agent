@@ -34,14 +34,14 @@ func TestTell(t *testing.T) {
 	require.Equal(t, "Fable Print Shop, 13 to 27 December 2026", a.Title)
 	require.Equal(t, []string{
 		"1 problem was found.", "1 problem went away.", "People made 1 decision about a problem.",
-		"The books for December 2026 went from USD 20.00 too low to USD 0.00 off, with 0 still to decide.",
+		"At the last check, on 15 December, the books for December 2026 were USD 0.00 off, with 0 still to decide. They started at USD 20.00 too low.",
 	}, a.Facts)
 	require.Empty(t, a.Notes)
 	require.Len(t, a.Lines, 3)
 
 	a = tell("on 14 December", past)
 	require.Equal(t, "Fable Print Shop, 14 December 2026", a.Title)
-	require.Equal(t, []string{"1 problem was found.", "The books for December 2026 went from USD 20.00 too low to USD 35.00 too low, with 0 still to decide."}, a.Facts)
+	require.Equal(t, []string{"1 problem was found.", "At the last check, on 14 December, the books for December 2026 were USD 35.00 too low, with 0 still to decide. They started at USD 20.00 too low."}, a.Facts)
 
 	a = tell("last 2 months", past)
 	require.Equal(t, "Fable Print Shop, 28 October to 27 December 2026", a.Title)

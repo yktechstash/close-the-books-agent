@@ -58,7 +58,7 @@ func Tell(q Question, b Books, now time.Time) Answer {
 		a.Facts = []string{"Nothing like that happened."}
 	}
 	if q.Find == "" && q.Person == "" && q.Only == Everything {
-		a.Facts = append(a.Facts, difference(past[:since], past[since:until], b.Currency)...)
+		a.Facts = append(a.Facts, difference(past[:since], past[since:until], b.Currency, now.Location())...)
 	}
 	if slices.ContainsFunc(a.Lines, func(e history.Event) bool { return e.Kind == history.StartedOver }) {
 		a.Notes = append(a.Notes, "Starting over puts the books back as they were, so earlier fixes had to be approved again.")
