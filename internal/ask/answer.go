@@ -24,11 +24,11 @@ type Books struct {
 
 // kinds are the lines that belong to each part of what happened.
 var kinds = map[string][]history.Kind{
-	New:       {history.Found},
+	New:       {history.Found, cameBack},
 	Solved:    {history.Gone},
 	Decisions: {history.Decided, history.Refused},
 	Restarts:  {history.StartedOver},
-	Everything: {history.Found, history.Gone, history.Decided, history.Refused, history.MonthMoved,
+	Everything: {history.Found, changed, cameBack, history.Gone, history.Decided, history.Refused, history.MonthMoved,
 		history.StartedOver, history.Reminded},
 }
 
@@ -58,7 +58,7 @@ func Tell(q Question, b Books, now time.Time) Answer {
 		a.Facts = []string{"Nothing like that happened."}
 	}
 	if q.Find == "" && q.Person == "" && q.Only == Everything {
-		a.Facts = append(a.Facts, difference(past[:since], past[since:until], b.Currency)...)
+		a.Facts = append(a.Facts, difference(past[:since], past[since:until], b.Currency, now.Location())...)
 	}
 	if slices.ContainsFunc(a.Lines, func(e history.Event) bool { return e.Kind == history.StartedOver }) {
 		a.Notes = append(a.Notes, "Starting over puts the books back as they were, so earlier fixes had to be approved again.")
@@ -73,7 +73,7 @@ func notes(q Question, past []history.Event, now time.Time) (out []string) {
 	if len(past) == 0 {
 		return append(out, "There is no history for this client yet.")
 	}
-	if first := past[0].At.In(now.Location()); q.Said && first.After(q.From) {
+	if first := past[0].At.In(now.Location()); !q.From.IsZero() && first.After(q.From) {
 		out = append(out, "The history starts on "+first.Format("2 January 2006")+", so nothing is known from before that.")
 	}
 	if q.Guessed {
