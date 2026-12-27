@@ -53,6 +53,17 @@ func TestEveryPageIsRead(t *testing.T) {
 	require.Equal(t, []thing{{"a"}, {"b"}, {"c"}}, all)
 }
 
+func TestPagesThatGoRoundInCirclesEnd(t *testing.T) {
+	pages := 0
+	c := fake(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"object":"list","data":[{"id":"%d"}],"has_more":true}`, pages%2)
+		pages++
+	})
+	_, err := list[thing](t.Context(), c, "/v1/things", url.Values{})
+	require.ErrorContains(t, err, "where it goes on")
+	require.Equal(t, 3, pages)
+}
+
 func TestAProblemIsNeverAnEmptyOrShortList(t *testing.T) {
 	for name, c := range map[string]struct {
 		code int
