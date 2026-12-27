@@ -17,6 +17,7 @@ import (
 	"go.temporal.io/sdk/client"
 
 	"github.com/yktechstash/close-the-books-agent/internal/ledger"
+	"github.com/yktechstash/close-the-books-agent/internal/model"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
 	"github.com/yktechstash/close-the-books-agent/internal/sample"
 	"github.com/yktechstash/close-the-books-agent/internal/signin"
@@ -32,11 +33,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	var more []func(*http.ServeMux)
+	shared := office.Share(func(ctx context.Context) (*office.Office, func(), error) { return open(ctx, one) })
+	more := []func(*http.ServeMux){web.Ask(shared, model.Settings(os.Getenv))}
 	if one != nil {
 		more = append(more, one.pages().Add)
 	}
-	site, err := daily(web.New(office.Share(func(ctx context.Context) (*office.Office, func(), error) { return open(ctx, one) }), lock, more...), os.Getenv)
+	site, err := daily(web.New(shared, lock, more...), os.Getenv)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -1,0 +1,20 @@
+name: evals
+# Asks the hosted model every question in cmd/evals. Run it by hand, because it
+# uses the free daily allowance.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  questions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go run ./cmd/evals | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash # fails when the evals do, and not only when tee does
+        env:
+          CLOUDFLARE_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT }}
+          MODEL_KEY: ${{ secrets.MODEL_KEY }}
