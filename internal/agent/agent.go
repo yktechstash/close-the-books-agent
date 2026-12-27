@@ -1,0 +1,62 @@
+package agent
+
+import (
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+
+	"github.com/yktechstash/close-the-books-agent/internal/closing"
+)
+
+const (
+	// StateQuery returns the State.
+	StateQuery = "state"
+
+	// The site wakes it every day at a set time. This is for when that fails.
+	restless = 25 * time.Hour
+
+	looksPerRun = 100 // then it starts a new run, because Temporal limits how long one gets
+)
+
+// Request names the client that an agent follows.
+type Request struct {
+	Client string `json:"client"`
+	State  State  `json:"state"` // from its earlier run
+}
+
+// Follow follows one month end until it is over.
+func Follow(ctx workflow.Context, q Request) error {
+	s := q.State
+	s.Busy = true
+	if err := workflow.SetQueryHandler(ctx, StateQuery, func() (State, error) { return s, nil }); err != nil {
+		return err
+	}
+	wake := workflow.GetSignalChannel(ctx, closing.WakeSignal)
+	var a *Activities
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 45 * time.Second})
+	for range looksPerRun {
+		for wake.ReceiveAsync(nil) { // this look answers all of them
+		}
+		s.Busy = true
+		var sight Sight
+		if err := workflow.ExecuteActivity(ctx, a.Look, q.Client).Get(ctx, &sight); err != nil {
+			return err
+		}
+		n := s.take(sight, workflow.Now(ctx))
+		n.Client, n.Key = q.Client, workflow.GetInfo(ctx).WorkflowExecution.RunID
+		if len(n.Asked)+len(n.Settled) > 0 || n.Over {
+			if err := workflow.ExecuteActivity(ctx, a.Tell, n).Get(ctx, nil); err != nil {
+				return err
+			}
+		}
+		s.Busy = false
+		if sight.Over {
+			return nil
+		}
+		if _, err := workflow.AwaitWithTimeout(ctx, restless, func() bool { return wake.Len() > 0 }); err != nil {
+			return err
+		}
+	}
+	q.State = s
+	return workflow.NewContinueAsNewError(ctx, Follow, q)
+}
