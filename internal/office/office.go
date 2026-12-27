@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
@@ -118,13 +119,26 @@ func (o *Office) discard(ctx context.Context, id string, m books.Month, by strin
 	if err != nil {
 		return err
 	}
-	run := old.WorkflowExecutionInfo.Execution.RunId
-	if err := o.Temporal.TerminateWorkflow(ctx, id, run, "started over"); err != nil && !notFound(err) {
+	for _, a := range old.PendingActivities {
+		if name := a.ActivityType.GetName(); name == "ApplyFix" || name == "Remember" { // ending it now would leave a gap in the history
+			return Refuse("this month end is still saving its work, so try again in a moment")
+		}
+	}
+	info := old.WorkflowExecutionInfo
+	run := info.Execution.RunId
+	if err := o.Ledger.Remember(ctx, []history.Event{{ // the ID keeps a second try from adding it twice
+		ID: run + "/over", Client: m.Client, Month: m.Start, At: time.Now(), By: by, Kind: history.StartedOver,
+	}}); err != nil {
 		return err
 	}
-	return o.Ledger.Remember(ctx, []history.Event{{ // the ID keeps a second try from adding it twice
-		ID: run + "/over", Client: m.Client, Month: m.Start, At: time.Now(), By: by, Kind: history.StartedOver,
-	}})
+	err = o.Temporal.TerminateWorkflow(ctx, id, run, "started over")
+	if notFound(err) && info.Status == enums.WORKFLOW_EXECUTION_STATUS_RUNNING {
+		return errStarted // someone else ended it just now, and may have begun again
+	}
+	if notFound(err) {
+		return nil
+	}
+	return err
 }
 
 // unstarted refuses a month end that has been started before.

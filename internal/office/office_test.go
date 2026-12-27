@@ -79,6 +79,15 @@ func TestMonthEnd(t *testing.T) {
 	require.Equal(t, slices.Concat(first, []history.Kind{history.StartedOver}, first), kinds, "starting over erases nothing")
 	require.Equal(t, "Asha", past[len(first)].By)
 
+	for range 2 { // the second one ends a month end that is still open
+		require.NoError(t, o.Start(ctx, month.Client, set, true, "Omar"))
+		require.Equal(t, "Reviewing", state().Month)
+	}
+	past, err = o.Ledger.(*ledger.Memory).Recall(ctx, month.Client, time.Time{}, time.Now().Add(time.Hour))
+	require.NoError(t, err)
+	require.Len(t, past, 2*len(first)+1+2*(1+3), "each adds who started over, a check and two exceptions")
+	require.NoError(t, o.Decide(ctx, month.Client, closing.Decision{By: "Omar", Move: "approve", On: []string{state().Open[0].ID, state().Open[1].ID}}))
+
 	o.Live[month.Client] = func(context.Context, books.Month) (books.Month, error) { return month, Refuse("offline") }
 	require.ErrorContains(t, o.Start(ctx, month.Client, set, true, "Asha"), "offline")
 	require.Equal(t, "Closed", state().Month, "what was there is not thrown away")
