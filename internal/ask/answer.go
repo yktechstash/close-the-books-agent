@@ -94,6 +94,9 @@ func notes(q Question, past []history.Event, now time.Time) (out []string) {
 	if first := past[0].At.In(now.Location()); !q.From.IsZero() && first.After(q.From) {
 		out = append(out, "The history starts on "+first.Format("2 January 2006")+", so nothing is known from before that.")
 	}
+	if q.Open {
+		out = append(out, "This is what happened on those days. To see what is open now, ask without a time.")
+	}
 	if q.Guessed {
 		out = append(out, "The AI model is away, so this may not be quite what you asked.")
 	}

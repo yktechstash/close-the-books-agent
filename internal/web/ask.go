@@ -3,12 +3,12 @@ package web
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/yktechstash/close-the-books-agent/internal/ask"
-	"github.com/yktechstash/close-the-books-agent/internal/model"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
 )
 
@@ -41,24 +41,25 @@ func Ask(open office.Open, m ask.Model) func(*http.ServeMux) {
 			if errors.Is(err, ask.ErrUnclear) {
 				return nil, office.Refuse(err.Error() + ". Try one time, such as \"in the last 15 days\" or \"from 1 to 10 December\"")
 			}
-			if errors.Is(err, model.ErrAway) {
+			if err != nil {
+				log.Printf("sorting a question: %v", err)
 				return nil, office.Refuse("the AI model is away, so only questions with a time or a record work now, such as \"what happened in the last 15 days\"")
 			}
+			b := ask.Books{Client: month.Client, Currency: month.Currency}
+			if q.About != ask.Past && q.About != ask.Now {
+				return ask.Refusal(q), nil
+			}
+			if b.Past, err = o.Ledger.Recall(ctx, month.Client, time.Time{}, now.Add(time.Minute)); err != nil {
+				return nil, err
+			}
+			if q.About == ask.Past {
+				return ask.Tell(q, b, now), nil
+			}
+			state, err := o.State(ctx, month.Client, patience)
 			if err != nil {
 				return nil, err
 			}
-			b := ask.Books{Client: month.Client, Currency: month.Currency}
-			switch q.About {
-			case ask.Past:
-				if b.Past, err = o.Ledger.Recall(ctx, month.Client, time.Time{}, now.Add(time.Minute)); err != nil {
-					return nil, err
-				}
-				return ask.Tell(q, b, now), nil
-			case ask.Now:
-				state, err := o.State(ctx, month.Client, patience)
-				return ask.Standing(b, state), err
-			}
-			return ask.Refusal(q), nil
+			return ask.Standing(q, b, state, now), nil
 		}))
 	}
 }
