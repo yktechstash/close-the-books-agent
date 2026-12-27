@@ -88,7 +88,7 @@ func (c calendar) read(words []string, i int) (span, bool) {
 		s.words++
 		return s, ok && last
 	}
-	unit := strings.TrimSuffix(third, "s")
+	unit := strings.TrimRight(third, "s")
 	if strings.Trim(unit, "day") == "" && strings.Contains(unit, "ay") { // people type ddays and dayss
 		unit = "day"
 	}

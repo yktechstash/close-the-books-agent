@@ -82,6 +82,7 @@ The agent can email one address when it has new questions, with the client's nam
 |---|---|
 | `RESEND_API_KEY` | A Resend key that can only send |
 | `ALERT_EMAIL` | The address you signed up with |
+| `SITE_URL` | Optional: the address of the site, so that the email links to it |
 
 ## Answer questions
 
