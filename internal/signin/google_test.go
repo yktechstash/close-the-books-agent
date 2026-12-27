@@ -13,18 +13,8 @@ import (
 )
 
 func TestGoogleSaysWhoSomeoneIs(t *testing.T) {
-	now, secret := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC), NewSecret()
-	require.NotEqual(t, secret, NewSecret())
+	now, secret := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC), "a secret"
 	g := Google{ID: "client", Secret: "hidden", Callback: "https://site/signin/callback"}
-	address, err := url.Parse(g.Address(secret))
-	require.NoError(t, err)
-	require.Equal(t, "accounts.google.com", address.Host)
-	require.NotContains(t, address.String(), secret)
-	require.Equal(t, url.Values{
-		"client_id": {"client"}, "redirect_uri": {g.Callback}, "response_type": {"code"}, "scope": {"openid email"},
-		"state": {State(secret)}, "nonce": {derive("nonce", secret)}, "prompt": {"select_account"},
-	}, address.Query())
-
 	for name, c := range map[string]struct {
 		claim string
 		value any
@@ -37,7 +27,8 @@ func TestGoogleSaysWhoSomeoneIs(t *testing.T) {
 		"another sign-in": {"nonce", derive("nonce", "other"), "another sign-in"},
 		"not verified":    {"email_verified", false, "not verified"},
 		"old company":     {"hd", "", "managed by a company"},
-		"Gmail":           {"email", "ada@gmail.com", ""},
+		"Gmail":           {"email", "ada@gmail.com", ""}, // these two have no company
+		"almost Gmail":    {"email", "ada@notgmail.com", "managed by a company"},
 		"no address":      {"email", "", "not verified"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -47,6 +38,9 @@ func TestGoogleSaysWhoSomeoneIs(t *testing.T) {
 			}
 			if c.claim != "" {
 				claims[c.claim] = c.value
+			}
+			if c.claim == "email" {
+				delete(claims, "hd")
 			}
 			google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				_ = r.ParseForm()
@@ -68,7 +62,9 @@ func TestGoogleSaysWhoSomeoneIs(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, claims["email"], email)
 				_, err = g.Email(t.Context(), "wrong", secret, now)
-				c.says = "invalid_grant"
+				require.ErrorContains(t, err, "invalid_grant")
+				_, err = g.Email(t.Context(), "code", "", now)
+				c.says = "did not start"
 			}
 			require.ErrorContains(t, err, c.says)
 		})

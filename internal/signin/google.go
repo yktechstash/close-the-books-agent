@@ -3,7 +3,6 @@ package signin
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -26,33 +25,21 @@ type Google struct {
 	TokenURL   string // where codes are exchanged, only changed in tests
 }
 
-const (
-	googleAuth  = "https://accounts.google.com/o/oauth2/v2/auth"
-	googleToken = "https://oauth2.googleapis.com/token"
-)
+const googleToken = "https://oauth2.googleapis.com/token"
 
-// NewSecret returns a random value to keep in one browser while it signs in. It
-// must never be in an address, because whoever knows it can finish the sign-in.
-func NewSecret() string { return rand.Text() }
-
-// State is what Google sends back in the address, to compare with the browser's secret.
-func State(secret string) string { return derive("state", secret) }
-
+// derive makes a value that can be shown in an address from a browser's secret,
+// which must never be in one.
 func derive(use, secret string) string {
 	sum := sha256.Sum256([]byte(use + " " + secret))
 	return hex.EncodeToString(sum[:])
 }
 
-// Address is the page at Google where someone signs in.
-func (g Google) Address(secret string) string {
-	return googleAuth + "?" + url.Values{
-		"client_id": {g.ID}, "redirect_uri": {g.Callback}, "response_type": {"code"}, "scope": {"openid email"},
-		"state": {State(secret)}, "nonce": {derive("nonce", secret)}, "prompt": {"select_account"},
-	}.Encode()
-}
-
 // Email exchanges the code that Google sent back for the person's email address.
+// The secret is the one their browser has kept since they started to sign in.
 func (g Google) Email(ctx context.Context, code, secret string, now time.Time) (string, error) {
+	if secret == "" {
+		return "", errors.New("this browser did not start a sign-in")
+	}
 	form := url.Values{
 		"code": {code}, "client_id": {g.ID}, "client_secret": {g.Secret},
 		"redirect_uri": {g.Callback}, "grant_type": {"authorization_code"},
@@ -73,11 +60,12 @@ func (g Google) Email(ctx context.Context, code, secret string, now time.Time) (
 		Token   string `json:"id_token"`
 		Problem string `json:"error"`
 	}
-	if err := json.NewDecoder(io.LimitReader(answer.Body, 1<<20)).Decode(&out); err != nil {
-		return "", err
-	}
+	err = json.NewDecoder(io.LimitReader(answer.Body, 1<<20)).Decode(&out)
 	if answer.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("the code was refused: %s %s", answer.Status, out.Problem)
+	}
+	if err != nil {
+		return "", err
 	}
 	return g.read(out.Token, secret, now)
 }
