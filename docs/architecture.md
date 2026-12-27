@@ -106,11 +106,11 @@ sequenceDiagram
     M->>A: Wake up
 ```
 
-- **Its tools are two functions.** `Look` checks the books again and `Tell` writes to the history. Neither can decide anything, so no wording or model can make the agent approve a fix.
+- **Its tools are two functions.** `Look` checks the books again, and starts the month end with the default states if nobody has. `Tell` writes to the history. Neither can decide anything, so no wording or model can make the agent approve a fix.
 - **It can fail without harm.** If it cannot see the books, it settles nothing and tries again the next day. The month end works without it.
 - **Vercel wakes it.** Nothing runs between visits, so a [daily visit](deploy.md#let-the-agent-work-every-day) does.
 
-Questions go another way. [`ask`](../internal/ask) sends only the question to a small open model, which returns what it is about: a period, a record, a person, or a refusal. Code then writes the answer from the history. Without a model, simple questions still work.
+Questions go another way. [`ask`](../internal/ask) sends only the question to a small open model, which returns only what kind of question it is and any person it names. Code reads the dates and records in it, and writes the answer from the history. Without a model, only questions that name a time, a record or a topic such as approvals work.
 
 ### Evals
 

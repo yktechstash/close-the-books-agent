@@ -32,13 +32,13 @@ For example, a customer pays $398.58 and Stripe keeps a fee of $11.86. The books
 
 ## An agent keeps watch
 
-Each month end can have an agent. It looks at the books every day and after every decision, works out what probably happened, and asks people about what needs them. It has no way to approve, dismiss or change anything.
+On the live site, each month end can have an agent. It looks at the books after every decision and, once [daily visits](docs/deploy.md#let-the-agent-work-every-day) are set up, every day. It works out what probably happened and writes a question for people about each problem. It can start a month end with the default states, but it has no way to approve or dismiss anything.
 
 ```mermaid
 flowchart LR
     D[Every day] --> L[Look at the books]
     L --> I[Work out what<br/>probably happened]
-    I --> A[Ask people, once<br/>for each problem]
+    I --> A[Write a question<br/>for what is new]
     A --> W[Wait]
     W -->|a person decides| L
     W -->|the next day| L
@@ -49,7 +49,7 @@ flowchart LR
 - **It goes on by itself.** An approval wakes it. It checks that the problem is really gone, and says so in the history.
 - **You can ask about the past.** "What happened to the recon in the last 15 days?" gets an answer that code writes from the permanent history. A small open model only sorts the question, and never sees the books.
 
-The site has the agent's work and the answers in its API. The page does not show them yet. See [how the agent works](docs/architecture.md#the-agent).
+The agent's questions and the answers are in the site's API and history. The page does not show them yet, and nothing is sent to anyone. See [how the agent works](docs/architecture.md#the-agent).
 
 ## Every record has a state
 
