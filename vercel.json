@@ -2,12 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "go",
   "schedules": {
-    "daily-agent": {
-      "schedule": "0 7 * * *",
-      "timezone": "Asia/Dubai",
-      "path": "/daily/agent",
-      "requestMethod": "GET"
-    },
     "daily-sales": {
       "schedule": "0 10 * * *",
       "timezone": "Asia/Singapore",

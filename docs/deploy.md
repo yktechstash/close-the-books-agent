@@ -60,19 +60,12 @@ One client can use a Stripe sandbox and a QuickBooks test company in Singapore d
 
 A partner then opens `/quickbooks` on the site once to connect the company, and uploads the bank statement. Approved fixes for this client do not change QuickBooks yet.
 
-To have something to check, the site can make two to four invented sales in the Stripe sandbox every morning. That needs `CRON_SECRET` from below, and one more setting:
+To have something to check, the site can make two to four invented sales in the Stripe sandbox every morning. Without these settings, the daily visit does nothing:
 
 | Setting | Value |
 |---|---|
 | `STRIPE_SALES_KEY` | A second restricted test key, which can write payment intents, charges and refunds |
-
-## Let the agent work every day
-
-Vercel visits the site once a day, between 7 and 8 in the morning in Dubai. The agents then look at their books again, bring up new problems, and follow up on old ones. Corner Bakery, an invented client that gets new sales and mistakes every day, has an agent from the start. Other clients get one when a person starts their month end.
-
-| Setting | Value |
-|---|---|
-| `CRON_SECRET` | At least 32 random letters and numbers. Vercel sends it with each visit. Without it, the daily visits are off |
+| `CRON_SECRET` | At least 32 random letters and numbers. Vercel sends it with each visit |
 
 ## Answer questions
 
@@ -94,6 +87,5 @@ To test a model, set the same values and run `go run ./cmd/evals`. With `CLOUDFL
 
 - **Shared password.** Without sign-in, people type their own name on a decision, and nothing proves it. That suits a test with invented books, not real financial records.
 - **Reminders wait.** Nothing runs between visits, so a reminder that came due is logged at the next one.
-- **Corner Bakery moves on.** Last month's bakery leaves the list on the 11th. If nobody finished it, its month end stays open in Temporal.
 - **Old month ends go.** Temporal deletes a closed month end, with its audit trail, when the retention time is over.
 - **Vercel's free plan** is for [personal or non-commercial use](https://vercel.com/legal/terms). Showing the site to clients needs the paid plan.
