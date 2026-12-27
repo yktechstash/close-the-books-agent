@@ -45,6 +45,21 @@ Once sign-in is on, start over any month end that is under way, because its deci
 
 Approving a fix and starting a month end over need a partner. A preparer can do everything else. Each address must be Gmail or managed by a company on Google. To remove someone, take them off the list and deploy again. Changing `SESSION_SECRET` signs everyone out.
 
+## Add a client with real records
+
+One client can use a Stripe sandbox and a QuickBooks test company in Singapore dollars. Set up sign-in first, then add these settings and deploy again:
+
+| Setting | Value |
+|---|---|
+| `LIVE_CLIENT` | The name to show, such as `Test shop` |
+| `STRIPE_KEY` | A restricted test key that can only read balance transactions, charges, disputes, payouts and refunds |
+| `QUICKBOOKS_CLIENT_ID`, `QUICKBOOKS_CLIENT_SECRET` | The development keys of an [Intuit app](https://developer.intuit.com) that has `<SITE_URL>/quickbooks/callback` as a redirect URI |
+| `CONNECTION_SECRET` | At least 32 random characters. Changing it means connecting QuickBooks again |
+| `QUICKBOOKS_ACCOUNTS` | The ID of the account that holds Stripe money, and the names of three others: `{"stripe":"99","fees":"Stripe fees","bank":"DBS","disputes":"Disputes"}` |
+| `LIVE_MONTH` | The month to check, such as `2026-12`. Move it on when the month end before it is closed |
+
+A partner then opens `/quickbooks` on the site once to connect the company, and uploads the bank statement. Approved fixes for this client do not change QuickBooks yet.
+
 ## Limits
 
 - **Shared password.** Without sign-in, people type their own name on a decision, and nothing proves it. That suits a test with invented books, not real financial records.
