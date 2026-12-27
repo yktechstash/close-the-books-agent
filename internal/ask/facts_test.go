@@ -54,6 +54,7 @@ func TestLateCheck(t *testing.T) {
 		{ID: "new/0", At: at(4), Kind: history.Checked},
 		{ID: "new/1", At: at(4), Kind: history.Found, Exception: "a@1"},
 	})
+	require.Len(t, lines, 3)
 	require.Empty(t, facts(lines)[2:], "the old month end's last check does not close anything")
 	require.Equal(t, "1 problem was found.", facts(lines)[0])
 }

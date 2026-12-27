@@ -41,7 +41,10 @@ func settle(past []history.Event) (out []history.Event) {
 				over[month] = strings.TrimSuffix(line.ID, "over")
 			case history.Checked:
 				old, is := over[month]
-				if is && (old == "" || !strings.HasPrefix(line.ID, old)) { // a last check by the old month end does not count
+				if is && old != "" && strings.HasPrefix(line.ID, old) {
+					continue // a last check by the old month end does not count
+				}
+				if is {
 					fresh = true
 					delete(over, month)
 				}
