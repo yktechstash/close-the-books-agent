@@ -10,7 +10,6 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
-	"github.com/yktechstash/close-the-books-agent/internal/history"
 )
 
 var (
@@ -25,7 +24,7 @@ type Memory struct {
 	mu      sync.Mutex
 	months  map[string]books.Month
 	applied map[string]bool
-	past    []history.Event
+	past    []line
 }
 
 // NewMemory returns a ledger that holds the given months, one for each client.
