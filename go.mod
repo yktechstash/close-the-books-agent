@@ -3,6 +3,7 @@ module github.com/yktechstash/close-the-books-agent
 go 1.26.0
 
 require (
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/looplab/fsm v1.0.4
 	github.com/stretchr/testify v1.12.1
 	go.temporal.io/sdk v1.53.0
@@ -15,6 +16,9 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.2 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.22.0 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/nexus-rpc/nexus-proto-annotations v0.1.0 // indirect
 	github.com/nexus-rpc/sdk-go v0.8.0 // indirect
 	github.com/robfig/cron v1.2.0 // indirect
