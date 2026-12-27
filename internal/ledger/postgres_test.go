@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/sample"
 )
@@ -38,7 +39,10 @@ func TestPostgres(t *testing.T) {
 
 	// Approve both fixes at once, each with a retry. Every one must count exactly once.
 	var wg sync.WaitGroup
-	errs := make(chan error, 4)
+	errs := make(chan error, 5)
+	wg.Go(func() { // new records that arrive meanwhile must not undo a fix
+		errs <- l.Change(ctx, month.Client, func(m books.Month) books.Month { m.Currency = "SGD"; return m })
+	})
 	for _, e := range r.Exceptions {
 		for range 2 {
 			wg.Go(func() { errs <- l.Apply(ctx, month.Client, month.Client+e.ID, e.ID) })
@@ -51,6 +55,7 @@ func TestPostgres(t *testing.T) {
 	}
 	fixed, err := l.Load(ctx, month.Client)
 	require.NoError(t, err)
+	require.Equal(t, "SGD", fixed.Currency)
 	r, err = check.Run(fixed)
 	require.NoError(t, err)
 	require.Empty(t, r.Exceptions)

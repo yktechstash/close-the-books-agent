@@ -26,6 +26,7 @@ import (
 type Ledger interface {
 	closing.Ledger
 	Put(ctx context.Context, m books.Month) error
+	Change(ctx context.Context, client string, change func(books.Month) books.Month) error
 	Recall(ctx context.Context, client string, from, until time.Time) ([]history.Event, error)
 }
 
@@ -35,6 +36,8 @@ type Office struct {
 	Ledger   Ledger
 	Clients  []books.Month   // each client's books as they are when a month end starts
 	Live     map[string]Read // for clients whose records are read at that moment instead
+	// Grow adds the records that are new by now to the month of an invented client.
+	Grow map[string]func(m books.Month, now time.Time) books.Month
 	// SaveStatement keeps the bank lines of a client in Live.
 	SaveStatement func(ctx context.Context, m books.Month, by string) error
 }
@@ -60,10 +63,26 @@ func Refuse(reason string) error { return refusal{errors.New(reason)} }
 func (o *Office) Worker() worker.Worker {
 	w := worker.New(o.Temporal, closing.TaskQueue, worker.Options{WorkerStopTimeout: 10 * time.Second})
 	w.RegisterWorkflow(closing.CloseMonth)
-	w.RegisterActivity(&closing.Activities{Ledger: o.Ledger})
+	w.RegisterActivity(&closing.Activities{Ledger: growing{o.Ledger, o}})
 	w.RegisterWorkflow(agent.Follow)
 	w.RegisterActivity(&agent.Activities{Desk: o})
 	return w
+}
+
+// growing adds the new records to a client in Grow before each check, so that a
+// month end never closes without its last days.
+type growing struct {
+	Ledger
+	o *Office
+}
+
+func (g growing) Load(ctx context.Context, name string) (books.Month, error) {
+	if add := g.o.Grow[name]; add != nil {
+		if err := g.Change(ctx, name, func(m books.Month) books.Month { return add(m, time.Now()) }); err != nil {
+			return books.Month{}, err
+		}
+	}
+	return g.Ledger.Load(ctx, name)
 }
 
 // Start puts a client's books back as they were and begins the month end. One
