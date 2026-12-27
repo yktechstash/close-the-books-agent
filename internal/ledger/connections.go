@@ -59,8 +59,9 @@ func (c *Connections) Save(ctx context.Context, client, company string, t quickb
 // tokens when it has to. The row stays locked until the new ones are saved,
 // because two renewals at once could leave the connection with dead tokens.
 func (c *Connections) Open(ctx context.Context, client string, app quickbooks.App) (company, access string, err error) {
-	// A caller that gives up must not stop new tokens from being saved.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	// A caller that gives up must not stop new tokens from being saved. Waiting for
+	// someone else's slow renewal has to leave enough time for one of our own.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 40*time.Second)
 	defer cancel()
 	err = pgx.BeginFunc(ctx, c.db.pool, func(tx pgx.Tx) error {
 		var hidden []byte
