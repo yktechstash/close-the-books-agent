@@ -125,6 +125,8 @@ func count(word string) int {
 		return n
 	}
 	switch word {
+	case "a", "an":
+		return 1
 	case "couple":
 		return 2
 	case "few":

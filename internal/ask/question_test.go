@@ -56,7 +56,7 @@ func TestPart(t *testing.T) {
 func TestRecord(t *testing.T) {
 	for text, want := range map[string]string{
 		"what happened to po_2?": "po_2", "ch_5Tn2": "ch_5Tn2", "INV-1040": "INV-1040", "#1040": "1040", "the $1,015.00 fee": "1,015.00",
-		"invoice 12": "12", "top 3 problems with po_2": "po_2", "why were 2 invoices flagged": "",
+		"invoice 12": "12", "payout 7": "7", "top 3 problems with po_2": "po_2", "why were 2 invoices flagged": "",
 	} {
 		require.Equal(t, want, record(strings.Fields(text)), text)
 	}

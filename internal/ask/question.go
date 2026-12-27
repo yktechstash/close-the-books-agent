@@ -95,7 +95,7 @@ func record(words []string) string {
 		w = strings.Trim(w, `.,;:?!"'()`)
 		id := strings.Trim(w, "#$")
 		_, err := strconv.Atoi(id)
-		counts := err == nil && len(id) < 3 && id == w && !isRecord(at(words, i-1))
+		counts := err == nil && len(id) < 3 && id == w && !isRecord(at(words, i-1)) && at(words, i-1) != "payout"
 		if strings.ContainsAny(id, "0123456789") && !counts {
 			return id
 		}
@@ -113,7 +113,7 @@ var parts = []struct {
 	{Restarts, regexp.MustCompile(`(?i)\b(start(ed|ing)?|beg[iau]n|redone) (\w+ ){0,4}(over|again|afresh)\b|\bstart-?overs?\b|\brestart|\bredo(ne)?\b|\breset\b`)},
 	{Decisions, regexp.MustCompile(`(?i)\bwho\b|\b(approv|reject|dismiss|decid|decision|sign(ed)? off|accept|declin|overrul)`)},
 	{Solved, regexp.MustCompile(`(?i)\b(fix|solv|resolv|clear(ed)?\b|correct(ed|ion)|sorted|went away|go away)`)},
-	{New, regexp.MustCompile(`(?i)\b(new\b|finds?\b|found|flag|detect|spot|appear|came up|come up|turn(ed)? up|pick(ed)? up|show(ed)? up|went wrong|discover|caught)`)},
+	{New, regexp.MustCompile(`(?i)\b(new\b|finds?\b|found|flag|detect|spot|appear|came up|come up|turn(ed)? up|pick(ed)? up|show(ed)? up|went wrong|discover|catch(es)?(\s|[?]|$)|caught)`)},
 }
 
 // part picks the first part whose words are in the text.
