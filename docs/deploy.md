@@ -56,7 +56,7 @@ One client can use a Stripe sandbox and a QuickBooks test company in Singapore d
 | `QUICKBOOKS_CLIENT_ID`, `QUICKBOOKS_CLIENT_SECRET` | The development keys of an [Intuit app](https://developer.intuit.com) that has `<SITE_URL>/quickbooks/callback` as a redirect URI |
 | `CONNECTION_SECRET` | At least 32 random characters. Changing it means connecting QuickBooks again |
 | `QUICKBOOKS_ACCOUNTS` | The ID of the account that holds Stripe money, and the names of three others: `{"stripe":"99","fees":"Stripe fees","bank":"DBS","disputes":"Disputes"}` |
-| `LIVE_MONTH` | Optional, such as `2026-12`. Without it, the site checks the month that just ended |
+| `LIVE_MONTH` | The month to check, such as `2026-12`. Move it on when the month end before it is closed |
 
 A partner then opens `/quickbooks` on the site once to connect the company, and uploads the bank statement. Approved fixes for this client do not change QuickBooks yet.
 

@@ -1,12 +1,12 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +15,7 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/live"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
 	"github.com/yktechstash/close-the-books-agent/internal/quickbooks"
+	"github.com/yktechstash/close-the-books-agent/internal/sample"
 	"github.com/yktechstash/close-the-books-agent/internal/stripe"
 	"github.com/yktechstash/close-the-books-agent/internal/web"
 )
@@ -26,15 +27,16 @@ var singapore = time.FixedZone("Singapore", 8*60*60)
 
 // real is the client whose records come from Stripe and QuickBooks.
 type real struct {
-	client, month, secret string
-	stripe                *stripe.Client
-	app                   quickbooks.App
-	accounts              quickbooks.Accounts
+	client, secret string
+	month          books.Month // without its records
+	stripe         *stripe.Client
+	app            quickbooks.App
+	accounts       quickbooks.Accounts
 }
 
 // setting reads the client's settings. Without LIVE_CLIENT there is no such client.
 func setting(get func(string) string) (*real, error) {
-	r := &real{client: get("LIVE_CLIENT"), month: get("LIVE_MONTH"), secret: get("CONNECTION_SECRET")}
+	r := &real{client: get("LIVE_CLIENT"), secret: get("CONNECTION_SECRET")}
 	if r.client == "" {
 		return nil, nil
 	}
@@ -46,14 +48,19 @@ func setting(get func(string) string) (*real, error) {
 	if len(r.secret) < 32 {
 		return nil, errors.New("CONNECTION_SECRET needs at least 32 characters")
 	}
-	if _, err := time.Parse("2006-01", cmp.Or(r.month, "2006-01")); err != nil {
+	if slices.ContainsFunc(sample.Firm(), func(c sample.Case) bool { return c.Month.Client == r.client }) {
+		return nil, errors.New("LIVE_CLIENT is also the name of an invented client")
+	}
+	// It is set by hand, because moving on by itself would hide a month end that is not finished.
+	when, err := time.ParseInLocation("2006-01", get("LIVE_MONTH"), singapore)
+	if err != nil {
 		return nil, errors.New("LIVE_MONTH needs to look like 2026-12")
 	}
+	r.month = live.Month(r.client, currency, when, singapore)
 	key := get("STRIPE_KEY")
 	if !strings.HasPrefix(key, "rk_test_") { // QuickBooks is a test company too
 		return nil, errors.New("STRIPE_KEY needs to be a restricted test key, which starts with rk_test_")
 	}
-	var err error
 	if r.stripe, err = stripe.New(key); err != nil {
 		return nil, err
 	}
@@ -73,14 +80,7 @@ func (r *real) join(o *office.Office, saved *ledger.Postgres) error {
 	if err != nil {
 		return err
 	}
-	now := time.Now().In(singapore)
-	when := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, singapore) // the month that just ended
-	if r.month != "" {
-		if when, err = time.ParseInLocation("2006-01", r.month, singapore); err != nil {
-			return err
-		}
-	}
-	o.Clients = append(o.Clients, live.Month(r.client, currency, when, singapore))
+	o.Clients = append(o.Clients, r.month)
 	o.SaveStatement = saved.SaveStatement
 	o.Live = map[string]office.Read{r.client: live.Sources{
 		Stripe: r.stripe.Month, Statement: saved.Statement,
