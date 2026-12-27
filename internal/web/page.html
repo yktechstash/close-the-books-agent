@@ -5,7 +5,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#16191d);--page:light-dark(#f3f4f6,#0f1114);--ink:light-dark(#1b1f24,#e4e7eb);--soft:light-dark(#59616b,#9aa3ad);--rule:light-dark(#d9dde2,#2c3138);--head:light-dark(#f7f8f9,#1c2025);--link:light-dark(#0f5cbd,#7ab2ff);--go:light-dark(#0f5cbd,#2f6fc4);--bad:light-dark(#b3261e,#ff9a91);--wrong:light-dark(#fdecea,#3f1c1a);--good:light-dark(#1d6b3a,#7fd19b);--warn:light-dark(#8a5200,#f0bd6a)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 "Segoe UI",Inter,system-ui,sans-serif}
-h1,h2,p,dl,dd{margin:0}h1,.name{font-size:20px;font-weight:600}h2:not(.name){font-size:14px;font-weight:600}
+h1,h2,p,dl,dd{margin:0}a{color:var(--link)}h1,.name{font-size:20px;font-weight:600}h2:not(.name){font-size:14px;font-weight:600}
 header{background:#1f252d;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 20px;min-height:52px}
 header h1{font-size:15px;margin-inline-end:auto}header label,header span{color:#c5ccd4;font-size:13px}
 button,input,select{font:inherit;min-height:34px;border-radius:3px;border:1px solid light-dark(#aab2bb,#4a525c);background:var(--bg);color:var(--ink);padding:5px 12px}
@@ -68,7 +68,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const cash=(m,c)=>(m<0?'-':'')+(c==='SGD'?'S$':'$')+(Math.abs(m)/1e6).toLocaleString('en-US',{minimumFractionDigits:2});
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-let all=[],at=0,busy=false,tab='mismatches';
+let all=[],at=0,busy=false,tab='mismatches',role='';
 const unfolded=new Set(); // the mismatches whose records are showing
 $('me').value=localStorage.getItem('me')||'';
 $('me').addEventListener('input',()=>localStorage.setItem('me',$('me').value));
@@ -83,6 +83,7 @@ const start=(c,first)=>box(first?'Start the month end':'Start over',`<div class=
 :`${c.month?`This reads the records of ${esc(c.client)} again`:`This puts the books of ${esc(c.client)} back as they were`} and clears the audit trail.`}</p>
 <div class="row"><label for="steps">Approval steps</label><select id="steps"><option value="default">Simple: one person approves</option><option value="partner-review">Partner review: a second person approves</option></select>
 <button class="${first?'go':''}" data-start="${first?'':'over'}">${first?'Start the month end':'Start over'}</button></div></div>`);
+const sources=c=>c.month&&role==='partner'?box(books,`<div class="pad" style="padding-top:0"><p class="soft">Sign in to QuickBooks to connect the books of ${esc(c.client)}, or to connect them again.</p><p><a href="/quickbooks">Connect QuickBooks</a></p></div>`)+bank(c):bank(c);
 const bank=c=>c.month?box('Bank statement',`<div class="pad" style="padding-top:0"><p class="soft">A CSV file from the bank for ${esc(c.month)}. It is used the next time this month end starts. Fixes that you approve here do not change QuickBooks yet.</p>
 <div class="row"><input type="file" id="file" accept=".csv,text/csv" aria-label="Bank statement"><button data-upload>Upload</button><span id="kept" role="status"></span></div></div>`):'';
 const kinds={duplicate:['Multi-charge','This is in QuickBooks more times than in Stripe. The extra entry exists only in the books, so it does not mean that the customer was charged again.'],after_fees:['Entered after fees',"The books show what was left after Stripe's fee, instead of the full sale and the fee. The total still comes out right, but sales and fees are both too low."],
@@ -138,8 +139,8 @@ const line=e=>`<tr><td style="white-space:nowrap">${esc(new Date(e.at).toLocaleS
 const draw=()=>{
 $('clients').innerHTML=all.map((c,i)=>`<button data-client="${i}" aria-pressed="${i===at}">${esc(c.client)}<small class="${c.state?c.state.open?.length?'wait':'done':c.problem?'wait':''}">${esc(status(c))}</small></button>`).join('');
 const c=all[at],s=c.state,m=c.currency;
-if(c.problem){$('view').innerHTML=`<h2 class="name">${esc(c.client)}</h2><p>${esc(c.problem)}</p><p>Load the page again first. If that does not help, start over, which puts its books back as they were.</p>${start(c,false)}${bank(c)}`;return}
-if(!s){$('view').innerHTML=`<h2 class="name">${esc(c.client)}</h2><p class="soft">This month end has not started.</p>${bank(c)}${start(c,true)}`;return}
+if(c.problem){$('view').innerHTML=`<h2 class="name">${esc(c.client)}</h2><p>${esc(c.problem)}</p><p>Load the page again first. If that does not help, start over, which puts its books back as they were.</p>${start(c,false)}${sources(c)}`;return}
+if(!s){$('view').innerHTML=`<h2 class="name">${esc(c.client)}</h2><p class="soft">This month end has not started.</p>${sources(c)}${start(c,true)}`;return}
 const r=s.report,open=s.open||[],settled=s.settled||[],every=[...open,...settled],done=x=>settled.includes(x),off=r.difference;
 const matched=r.matches||[],banked=r.bank_matches||[],transit=r.in_transit||[],month=new Date(r.start).toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
 const count=(l,side)=>l.reduce((n,x)=>n+(x[side]||[]).length,0),atBooks=every.filter(x=>!atBank(x)),banking=every.filter(atBank);
@@ -154,7 +155,7 @@ matched:()=>box('Records that agree',compare(matched.map(x=>[x.expected,x.actual
 bank:()=>box('Payouts the bank received',compare(banked.map(x=>[x.expected,x.actual,'=']),true,m,true))+box('Still on the way to the bank',`<p class="pad soft" style="padding-top:0">Normal at month end. These usually arrive in the first days of the next month.</p><div class="scroll"><table><thead><tr><th>Record</th><th>Date</th><th class="n">Amount after fees</th></tr></thead>
 <tbody>${transit.map(e=>`<tr>${cells(e,undefined,'=','',m,'')}</tr>`).join('')}</tbody></table></div>`),
 audit:()=>box('Audit trail',`<div class="scroll"><table><thead><tr><th>Time</th><th>By</th><th>Action</th><th>Change</th><th>Note</th></tr></thead><tbody>${(s.audit||[]).map(line).join('')}</tbody></table></div>`),
-setup:()=>box('Where every record stands',`<div class="pad" style="padding-top:0">${lanes(s,'books/','Books')}${lanes(s,'bank/','Bank')}</div>`)+bank(c)+start(c,false)};
+setup:()=>box('Where every record stands',`<div class="pad" style="padding-top:0">${lanes(s,'books/','Books')}${lanes(s,'bank/','Bank')}</div>`)+sources(c)+start(c,false)};
 $('view').innerHTML=`<div class="row"><h2 class="name">${esc(c.client)}</h2><span class="tag ${open.length?'wait':'done'}">${esc(s.month)}</span></div>
 <p class="soft">Reconciliation for ${month}${s.busy?'. The agent is still working on this, so load the page again in a moment.':''}</p>
 <dl class="box key"><div><dt>${stripe} total</dt><dd>${cash(r.expected,m)}</dd></div><div><dt>${books} total</dt><dd>${cash(r.books,m)}</dd></div>
@@ -207,7 +208,7 @@ const why=$('error').textContent,fresh=await call('/api/clients');$('error').tex
 if(fresh&&JSON.stringify(fresh)!==JSON.stringify(all)){all=fresh;draw()}});
 // With sign-in the server puts the name on a decision. Without it, people type their own.
 fetch('/api/me').then(r=>r.json()).catch(()=>({})).then(me=>{
-$(me.email?'signed':'typed').hidden=false;$('who').textContent=me.email?`Signed in as ${me.email} (${me.role})`:''});
+$(me.email?'signed':'typed').hidden=false;$('who').textContent=me.email?`Signed in as ${me.email} (${me.role})`:'';role=me.role||'';if(all.length)draw()});
 call('/api/clients').then(out=>{if(out){all=out;first()}else $('view').textContent='The month ends could not be loaded.'});
 }
 </script></body></html>
