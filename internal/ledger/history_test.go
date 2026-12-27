@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"os"
 	"testing"
 	"time"
 
@@ -18,6 +19,16 @@ type past interface {
 
 func TestHistory(t *testing.T) {
 	t.Run("memory", func(t *testing.T) { remembers(t, NewMemory()) })
+	t.Run("postgres", func(t *testing.T) {
+		url := os.Getenv("TEST_DATABASE_URL")
+		if url == "" {
+			t.Skip("set TEST_DATABASE_URL to an empty Postgres database to run this")
+		}
+		l, err := OpenPostgres(t.Context(), url)
+		require.NoError(t, err)
+		t.Cleanup(l.Close)
+		remembers(t, l)
+	})
 }
 
 func remembers(t *testing.T, l past) {
