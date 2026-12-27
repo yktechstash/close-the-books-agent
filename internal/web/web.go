@@ -46,7 +46,7 @@ func New(open office.Open, lock Lock) http.Handler {
 	mux.HandleFunc("POST /api/start", answer(open, start))
 	mux.HandleFunc("POST /api/decide", answer(open, decide))
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
-		who, _ := r.Context().Value(member{}).(signin.Member)
+		who, _ := r.Context().Value(memberKey{}).(signin.Member)
 		reply(w, http.StatusOK, who)
 	})
 	// A browser sends the password or cookie by itself, so other sites must not be able to post here.
@@ -80,6 +80,9 @@ func start(ctx context.Context, o *office.Office, q startRequest) (any, error) {
 	if err != nil {
 		return nil, office.Refuse(err.Error())
 	}
+	if who, ok := ctx.Value(memberKey{}).(signin.Member); ok && q.Over && who.Role != signin.Partner {
+		return nil, office.Refuse("starting over clears the audit trail, so it needs a partner")
+	}
 	if err := o.Start(ctx, q.Client, set, q.Over); err != nil {
 		return nil, err
 	}
@@ -92,14 +95,20 @@ type decideRequest struct {
 }
 
 func decide(ctx context.Context, o *office.Office, q decideRequest) (any, error) {
-	q.Role = "" // a browser cannot choose its own
-	if who, ok := ctx.Value(member{}).(signin.Member); ok {
-		q.By, q.Role = who.Email, who.Role
-	}
-	if err := o.Decide(ctx, q.Client, q.Decision); err != nil {
+	if err := o.Decide(ctx, q.Client, signed(ctx, q.Decision)); err != nil {
 		return nil, err
 	}
 	return now(ctx, o, q.Client)
+}
+
+// signed puts the member's own name and role on a decision. A browser cannot
+// choose its role, and with sign-in it cannot choose the name either.
+func signed(ctx context.Context, d closing.Decision) closing.Decision {
+	d.Role = ""
+	if who, ok := ctx.Value(memberKey{}).(signin.Member); ok {
+		d.By, d.Role = who.Email, who.Role
+	}
+	return d
 }
 
 func now(ctx context.Context, o *office.Office, name string) (status, error) {
