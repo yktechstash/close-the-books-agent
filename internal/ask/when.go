@@ -15,7 +15,13 @@ const usual = 15 // days, when a question names no time
 var leads = strings.Fields("in on over during for between since from after until till through before")
 
 // unread is a time that is not supported. Ignoring it would answer for other days.
-var unread = regexp.MustCompile(`(?i)(^|\s)(202\d|q[1-4]|\d{1,2}/\d{1,2}(/\d+)?|\d+(st|nd|rd|th)|quarters?|years?|hours?|weekends?|ago|christmas|easter|(to|until) the present|end of the)([\s.,;?!]|$)`)
+var unread = regexp.MustCompile(`(?i)(^|\s)(` + strings.Join([]string{
+	`(in|during|for|of|since|from|until) 202\d`,
+	`(on|since|until|before|after|by|to) (the )?(\d{1,2}/\d{1,2}(/\d+)?|\d+(st|nd|rd|th)|christmas|easter|present|end of)`,
+	`(this|last|past|next) (quarter|night|morning|evening|fortnight|weekend)`,
+	`(last|past) \S+ (hours|quarters|weekends|fortnights)`,
+	`q[1-4]`, `ago`,
+}, "|") + `)([\s.,;?!]|$)`)
 
 // ErrUnclear means that a question has to be asked in another way.
 var ErrUnclear = errors.New("the question is not clear")
@@ -59,7 +65,7 @@ func When(text string, now time.Time) (Period, string, error) {
 	if at(words, i-1) == "the" {
 		i, s.words = i-1, s.words+1
 	}
-	if slices.Contains(leads, at(words, i-1)) {
+	if again := at(words, i-1) == "over" && regexp.MustCompile("^(start|beg)").MatchString(at(words, i-2)); !again && slices.Contains(leads, at(words, i-1)) {
 		i, s.words = i-1, s.words+1
 	}
 	half := (b == "from" || b == "between") && !s.ends && isTo(at(words, i+s.words)) // from 1 December to some day

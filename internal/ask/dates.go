@@ -92,7 +92,7 @@ func lastDay(words []string, i int) (day, n int) {
 
 // isRecord says whether the number after a word is no day, as in invoice 12.
 func isRecord(word string) bool {
-	return slices.Contains([]string{"invoice", "invoices", "bills", "po", "number", "no"}, word)
+	return slices.Contains([]string{"invoice", "invoices", "bill", "bills", "inv", "po", "number", "no"}, word)
 }
 
 // isMonth says whether a month is meant, because some are also a verb or a name.
