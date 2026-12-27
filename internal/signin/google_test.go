@@ -13,8 +13,7 @@ import (
 )
 
 func TestGoogleSaysWhoSomeoneIs(t *testing.T) {
-	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
-	secret := NewSecret()
+	now, secret := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC), NewSecret()
 	require.NotEqual(t, secret, NewSecret())
 	g := Google{ID: "client", Secret: "hidden", Callback: "https://site/signin/callback"}
 	address, err := url.Parse(g.Address(secret))
