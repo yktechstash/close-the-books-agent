@@ -23,10 +23,10 @@ import (
 const lookPatience = 20 * time.Second
 
 // Look implements agent.Desk.
-func (o *Office) Look(ctx context.Context, name string) (agent.Sight, error) {
+func (o *Office) Look(ctx context.Context, name string, month time.Time) (agent.Sight, error) {
 	m, err := o.Month(name)
-	if err != nil {
-		return agent.Sight{Unseen: true, Over: true}, nil // no longer a client
+	if err != nil || !m.Start.Equal(month) {
+		return agent.Sight{Unseen: true, Over: true}, nil // no longer a client, or already in another month
 	}
 	id := workflowID(m)
 	if err := o.unstarted(ctx, id); err == nil {
@@ -87,8 +87,9 @@ func (o *Office) checkAgain(ctx context.Context, id string) error {
 	if err == nil {
 		err = h.Get(ctx, nil)
 	}
+	var broken *temporal.ActivityError
 	var refused *temporal.ApplicationError
-	if notFound(err) || errors.As(err, &refused) {
+	if notFound(err) || (errors.As(err, &refused) && !errors.As(err, &broken)) {
 		return nil // what the last check found still stands
 	}
 	return err

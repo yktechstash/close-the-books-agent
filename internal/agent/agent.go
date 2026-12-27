@@ -19,10 +19,11 @@ const (
 	looksPerRun = 100 // then it starts a new run, because Temporal limits how long one gets
 )
 
-// Request names the client that an agent follows.
+// Request names the month end that an agent follows.
 type Request struct {
-	Client string `json:"client"`
-	State  State  `json:"state"` // from its earlier run
+	Client string    `json:"client"`
+	Month  time.Time `json:"month"` // when it starts
+	State  State     `json:"state"` // from its earlier run
 }
 
 // Follow follows one month end until it is over.
@@ -43,7 +44,7 @@ func Follow(ctx workflow.Context, q Request) error {
 		}
 		s.Busy = true
 		var sight Sight
-		if err := workflow.ExecuteActivity(looking, a.Look, q.Client).Get(ctx, &sight); err != nil {
+		if err := workflow.ExecuteActivity(looking, a.Look, q.Client, q.Month).Get(ctx, &sight); err != nil {
 			if temporal.IsCanceledError(err) {
 				return err
 			}
