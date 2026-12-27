@@ -69,7 +69,7 @@ To have something to check, the site can make two to four invented sales in the 
 
 ## Answer questions
 
-`/api/ask` answers questions about a client. A small open AI model sorts each question, and code writes the answer from the records. Only the question goes to the model. Without a model, questions that name a time or a record still work.
+`/api/ask` answers questions about a client. A small open AI model sorts each question, and code writes the answer from the records. Only the question goes to the model. If the model is away or refuses the token, questions that name a time or a record still work.
 
 Cloudflare runs open models with a [free daily allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/). On its free plan, it refuses more questions that day instead of charging. Add these settings in Vercel, then deploy again:
 
