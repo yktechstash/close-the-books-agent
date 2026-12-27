@@ -34,7 +34,7 @@ func (c calendar) day(add int) time.Time {
 	return c.date(y, m, d+add)
 }
 
-// ago is a number of days, weeks or months back.
+// ago is a number of days, weeks, months or years back.
 func (c calendar) ago(n int, unit string) time.Time {
 	switch unit {
 	case "day":
@@ -42,15 +42,20 @@ func (c calendar) ago(n int, unit string) time.Time {
 	case "week":
 		return c.day(-7 * n)
 	}
+	if unit == "year" {
+		n *= 12
+	}
 	y, m, d := c.now.Date()
 	last := c.date(y, m-time.Month(n)+1, 0).Day() // a shorter month has no 31st
 	return c.date(y, m-time.Month(n), min(d, last))
 }
 
-// whole is this day, week or month, or an earlier one.
+// whole is this day, week, month or year, or an earlier one.
 func (c calendar) whole(back int, unit string) Period {
 	y, m, _ := c.now.Date()
 	switch unit {
+	case "year":
+		return Period{From: c.date(y-back, 1, 1), Until: c.date(y-back+1, 1, 1)}
 	case "day":
 		return Period{From: c.day(-back), Until: c.day(1 - back)}
 	case "week":
@@ -108,7 +113,9 @@ func isWeekday(word string) bool {
 	return slices.Contains(strings.Fields("monday tuesday wednesday thursday friday saturday sunday"), word)
 }
 
-func isUnit(word string) bool { return word == "day" || word == "week" || word == "month" }
+func isUnit(word string) bool {
+	return word == "day" || word == "week" || word == "month" || word == "year"
+}
 
 var numbers = strings.Fields("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen")
 

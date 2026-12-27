@@ -3,6 +3,7 @@ package ask
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +13,9 @@ const usual = 15 // days, when a question names no time
 
 // leads are words before a time that say nothing without it.
 var leads = strings.Fields("in on over during for between since from after until till through before")
+
+// unread is a time that is not supported. Ignoring it would answer for other days.
+var unread = regexp.MustCompile(`(?i)(^|\s)(202\d|q[1-4]|\d{1,2}/\d{1,2}(/\d+)?|\d+(st|nd|rd|th)|quarters?|years?|hours?|weekends?|ago|christmas|easter|(to|until) the present|end of the)([\s.,;?!]|$)`)
 
 // ErrUnclear means that a question has to be asked in another way.
 var ErrUnclear = errors.New("the question is not clear")
@@ -26,6 +30,9 @@ func When(text string, now time.Time) (Period, string, error) {
 	words := strings.Fields(text)
 	c := calendar{now}
 	i, s, ok := c.first(words)
+	if s.words == 0 && unread.MatchString(text) {
+		return Period{}, "", fmt.Errorf("%w: it names a time in a way that cannot be read here", ErrUnclear)
+	}
 	if s.words == 0 {
 		all := slices.ContainsFunc(words, func(w string) bool { return plain(w) == "ever" })
 		if all {
@@ -33,8 +40,8 @@ func When(text string, now time.Time) (Period, string, error) {
 		}
 		return Period{From: c.day(1 - usual), Until: c.day(1)}, text, nil
 	}
-	b := before(words, i)
-	if of := strings.Fields("start beginning middle end week"); b == "of" && slices.Contains(of, at(words, slices.Index(words[:i], "of")-1)) {
+	b, partly := before(words, i), strings.Fields("start beginning middle end week")
+	if b == "of" && (slices.Contains(partly, at(words, i-2)) || slices.Contains(partly, at(words, i-3))) {
 		return Period{}, "", fmt.Errorf("%w: use dates instead of the start or end of a time", ErrUnclear)
 	}
 	switch {
@@ -55,8 +62,9 @@ func When(text string, now time.Time) (Period, string, error) {
 	if slices.Contains(leads, at(words, i-1)) {
 		i, s.words = i-1, s.words+1
 	}
+	half := (b == "from" || b == "between") && !s.ends && isTo(at(words, i+s.words)) // from 1 December to some day
 	words = slices.Delete(words, i, i+s.words)
-	if _, more, _ := c.first(words); more.words > 0 {
+	if _, more, _ := c.first(words); more.words > 0 || half || unread.MatchString(strings.Join(words, " ")) {
 		return Period{}, "", fmt.Errorf("%w: it seems to name more than one time", ErrUnclear)
 	}
 	s.Said = true
