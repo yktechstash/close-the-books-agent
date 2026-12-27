@@ -21,7 +21,7 @@ type desk struct {
 	told          []News
 }
 
-func (d *desk) Look(context.Context, string) (Sight, error) {
+func (d *desk) Look(context.Context, string, time.Time) (Sight, error) {
 	d.looks++
 	if d.broken {
 		return Sight{}, errors.New("the database is away")
