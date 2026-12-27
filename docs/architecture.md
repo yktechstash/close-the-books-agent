@@ -140,7 +140,7 @@ The last two were run with Qwen3.5 4B on a computer, and the code was improved o
 
 - **Fixes in QuickBooks.** One client can have [real records](deploy.md#add-a-client-with-real-records), which are read when its month end starts. An approved fix changes the site's copy of them, not QuickBooks.
 - **Large months.** The report and every record travel inside the workflow, and Temporal limits that to about 2 MB. A month with many thousands of records needs them stored outside it.
-- **Messages.** Reminders and the agent's questions are only written down. Nobody gets an email yet.
+- **Messages.** The agent can [email](deploy.md#get-an-email-when-the-agent-asks) one address about new questions. Month-end reminders are only written down.
 - **Very long month ends.** The agent has a month end check its books every day, and each check adds to the workflow's history. One that nobody finishes for years would reach Temporal's limit.
 - **Other money.** Only the QuickBooks account that holds Stripe money is checked, and only bank lines that mention Stripe.
 - **A replay test.** Nothing checks yet that a workflow already running would survive a change to its code.

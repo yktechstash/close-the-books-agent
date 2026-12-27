@@ -17,6 +17,7 @@ func TestCalendar(t *testing.T) {
 		"yesterday":            "2026-12-26 2026-12-27",
 		"day before yesterday": "2026-12-25 2026-12-26",
 		"last 15 days":         "2026-12-13 2026-12-28",
+		"last 15 ddays":        "2026-12-13 2026-12-28",
 		"past fifteen days":    "2026-12-13 2026-12-28",
 		"last couple of weeks": "2026-12-14 2026-12-28",
 		"yesterday's":          "2026-12-26 2026-12-27",

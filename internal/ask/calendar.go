@@ -89,6 +89,9 @@ func (c calendar) read(words []string, i int) (span, bool) {
 		return s, ok && last
 	}
 	unit := strings.TrimSuffix(third, "s")
+	if strings.Trim(unit, "day") == "" && strings.Contains(unit, "ay") { // people type ddays and dayss
+		unit = "day"
+	}
 	if n := count(second); last && n > 0 && isUnit(unit) { // counting today
 		return span{Period: Period{From: c.ago(n, unit).AddDate(0, 0, 1), Until: c.day(1)}, words: 3}, true
 	}

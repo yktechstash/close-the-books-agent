@@ -49,7 +49,7 @@ flowchart LR
 - **It goes on by itself.** An approval wakes it. It checks that the problem is really gone, and says so in the history.
 - **You can ask about the past.** "What happened to the recon in the last 15 days?" gets an answer that code writes from the permanent history. A small open model only sorts the question, and never sees the books.
 
-The agent's questions and the answers are in the site's API and history. The page does not show them yet, and nothing is sent to anyone. See [how the agent works](docs/architecture.md#the-agent).
+The agent's questions and the answers are in the site's API and history. The page does not show them yet. The agent can also [send an email](docs/deploy.md#get-an-email-when-the-agent-asks) when it has new questions. See [how the agent works](docs/architecture.md#the-agent).
 
 ## Every record has a state
 
