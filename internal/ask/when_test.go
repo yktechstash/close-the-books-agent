@@ -32,6 +32,7 @@ func TestWhen(t *testing.T) {
 		{"what changed today?", "2026-12-27 2026-12-28", "what changed"},
 		{"since yesterday", "2026-12-26 2026-12-28", ""},
 		{"the day before yesterday", "2026-12-25 2026-12-26", ""},
+		{"the fixes from last month", "2026-11-01 2026-12-01", "the fixes"},
 		{"this week", "2026-12-21 2026-12-28", ""},
 		{"last week", "2026-12-14 2026-12-21", ""},
 		{"since last month", "2026-11-01 2026-12-28", ""},

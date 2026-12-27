@@ -23,7 +23,7 @@ func When(text string, now time.Time) (Period, string) {
 			continue
 		}
 		switch b := before(words, i); {
-		case b == "since", b == "from", b == "after":
+		case b == "since", b == "after": // but fixes from last month are only of that month
 			s.Until = c.day(1)
 		case b == "until", b == "till":
 			s.From = time.Time{}
@@ -49,4 +49,3 @@ func before(words []string, i int) string {
 	}
 	return at(words, i-1)
 }
-
