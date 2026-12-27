@@ -71,18 +71,23 @@ func TestTheAgentWorksThroughAMonth(t *testing.T) {
 	require.Equal(t, []int{2, 2}, []int{asked, followed})
 
 	// A month end that broke tells it nothing.
-	broken, old := sample.Firm()[0].Month, sample.Firm()[2].Month
+	broken, old := sample.Firm()[2].Month, sample.Firm()[0].Month
 	o.Clients = append(o.Clients, broken, old)
-	_, err = o.Look(ctx, broken.Client)
+	_, err = o.Look(ctx, broken.Client, broken.Start)
 	require.NoError(t, err)
 	require.NoError(t, o.Temporal.TerminateWorkflow(ctx, workflowID(broken), "", "test"))
-	sight, err := o.Look(ctx, broken.Client)
+	sight, err := o.Look(ctx, broken.Client, broken.Start)
 	require.NoError(t, err)
 	require.Equal(t, agent.Sight{Unseen: true}, sight)
 
 	// Temporal has forgotten this one, but the history has not.
 	require.NoError(t, o.Ledger.Remember(ctx, []history.Event{{ID: "1", Client: old.Client, Month: old.Start, At: time.Now(), Kind: history.Checked}}))
-	sight, err = o.Look(ctx, old.Client)
+	sight, err = o.Look(ctx, old.Client, old.Start)
 	require.NoError(t, err)
 	require.Equal(t, agent.Sight{Unseen: true, Over: true}, sight, "it does not start it again")
+
+	o.Clients[0].Start = month.Start.AddDate(0, 1, 0)
+	sight, err = o.Look(ctx, month.Client, month.Start)
+	require.NoError(t, err)
+	require.Equal(t, agent.Sight{Unseen: true, Over: true}, sight, "it stays with its own month")
 }

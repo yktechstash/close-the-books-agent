@@ -19,7 +19,7 @@ func (o *Office) Wake(ctx context.Context, name string) error {
 	}
 	id := closing.AgentID(workflowID(m))
 	_, err = o.Temporal.SignalWithStartWorkflow(ctx, id, closing.WakeSignal, nil,
-		client.StartWorkflowOptions{TaskQueue: closing.TaskQueue, WorkflowTaskTimeout: 3 * time.Second}, agent.Follow, agent.Request{Client: name})
+		client.StartWorkflowOptions{TaskQueue: closing.TaskQueue, WorkflowTaskTimeout: 3 * time.Second}, agent.Follow, agent.Request{Client: name, Month: m.Start})
 	return err
 }
 
