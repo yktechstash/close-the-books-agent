@@ -117,6 +117,10 @@ func (l look) into(c *Case, all []check.Exception) {
 	case check.WrongAmount:
 		add("Stripe has %s and %s has %s, so they are %s apart.", l.sum(want.Amount), got.ID, l.sum(got.Amount), l.sum(want.Amount-got.Amount))
 		c.Next = "Approve the fix, unless part of it was paid outside Stripe."
+	case check.Unclear:
+		l.unclear(c, add, e)
+	case check.NotReceived:
+		l.notReceived(c, add, want)
 	case check.Unexpected:
 		near := slices.ContainsFunc(l.Items, func(i books.StripeItem) bool { return i.Gross == got.Amount })
 		add("%s has a %s of %s on %s.", got.ID, got.Kind, l.sum(got.Amount), day(got.Date))
