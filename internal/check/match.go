@@ -8,9 +8,9 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 )
 
-// window is how many calendar days apart two dates can be and still count as a
+// Window is how many calendar days apart two dates can be and still count as a
 // second proof.
-const window = 3
+const Window = 3
 
 // Match is an expected entry and the entry in the books proven to be the same money.
 type Match struct {
@@ -72,7 +72,7 @@ func closeInDate(e, a books.Entry) bool {
 	if e.Kind != a.Kind || e.Amount != a.Amount || (e.Reference != "" && a.Reference != "") {
 		return false
 	}
-	return daysApart(Match{e, a}) <= window
+	return daysApart(Match{e, a}) <= Window
 }
 
 // daysApart counts calendar days in UTC, so the time of day never matters.
