@@ -20,13 +20,30 @@ const Grace = 3 * 24 * time.Hour
 
 // Case is one or more exceptions with the same cause.
 type Case struct {
-	Title      string       `json:"title"`
-	Exceptions []string     `json:"exceptions"` // their IDs
-	Effect     money.Micros `json:"effect"`     // how far they move the books together
-	Evidence   []string     `json:"evidence"`   // what the records show
-	Next       string       `json:"next"`       // what it suggests that a person does
-	Question   string       `json:"question"`   // a draft for the client, when only they can tell
-	Early      bool         `json:"early"`      // still within Grace, so it may solve itself
+	Title    string       `json:"title"`
+	Parts    []Part       `json:"parts"`    // the exceptions
+	Effect   money.Micros `json:"effect"`   // how far they move the books together
+	Evidence []string     `json:"evidence"` // what the records show
+	Next     string       `json:"next"`     // what it suggests that a person does
+	Question string       `json:"question"` // a draft for the client, when only they can tell
+	Early    bool         `json:"early"`    // still within Grace, so it may solve itself
+}
+
+// Part is one exception in a case. Its ID changes with its details, and even its
+// type can change, but the records behind it stay.
+type Part struct {
+	ID      string       `json:"id"`
+	Title   string       `json:"title"`
+	Effect  money.Micros `json:"effect"`
+	Records []string     `json:"records"`
+}
+
+func part(e check.Exception) Part {
+	p := Part{ID: e.ID, Title: explain.Plain(e).Title, Effect: e.Effect}
+	for _, r := range slices.Concat(e.Expected, e.Actual) {
+		p.Records = append(p.Records, r.ID)
+	}
+	return p
 }
 
 // Look sorts the exceptions of a check into cases and collects the evidence.
@@ -45,7 +62,7 @@ func Look(m books.Month, r check.Report, now time.Time) []Case {
 		all := groups[k]
 		c := Case{Title: explain.Plain(all[0]).Title, Early: true}
 		for _, e := range all {
-			c.Exceptions = append(c.Exceptions, e.ID)
+			c.Parts = append(c.Parts, part(e))
 			c.Effect += e.Effect
 			c.Early = c.Early && early(e, now)
 		}
