@@ -72,7 +72,7 @@ func checkBank(m books.Month, r *Report) {
 	matches, missing, extra := match(sent, received)
 	r.BankMatches = matches
 	for _, p := range missing {
-		// One due before the month was that month's to check.
+		// The month before may have received it, and its statement is not here.
 		if p.Date.Before(m.Start) {
 			continue
 		}

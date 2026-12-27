@@ -41,7 +41,7 @@ An arrow means "uses". Minor links are left out. The `sample` package, also left
 2. **Expect.** Turn each Stripe sale, refund, dispute, fee and payout into the entry the books should hold.
 3. **Match.** Pair entries of the same kind and exact amount, first by reference, then by a date within 3 days if only one record fits.
 4. **Classify.** Put everything left over into exactly one exception. Their effects add up to the whole difference, so nothing is hidden.
-5. **Follow the payouts.** Look for each one on the bank statement. One that is due near the month end counts as in transit, not lost. One that was due before the month and isn't on the statement is left to the month before.
+5. **Follow the payouts.** Look for each one on the bank statement. One that is due near the month end counts as in transit, not lost. One that was due before the month and isn't on this statement is not reported, because the month before may have received it. So a payout due in a month's last 3 days that never arrives is only ever listed as in transit, and a person has to follow it up.
 
 | Exception | What it means | Proposed fix |
 |---|---|---|
