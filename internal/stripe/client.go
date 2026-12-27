@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -28,8 +29,13 @@ func New(key string) (*Client, error) {
 	if !strings.HasPrefix(key, "rk_test_") && !strings.HasPrefix(key, "rk_live_") {
 		return nil, errors.New("the Stripe key needs to be a restricted one, which starts with rk_")
 	}
-	return &Client{key, "https://api.stripe.com", &http.Client{Timeout: 15 * time.Second}}, nil
+	// Following a redirect could send the key, or trust an answer, somewhere else.
+	stay := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &Client{key, "https://api.stripe.com", &http.Client{Timeout: 15 * time.Second, CheckRedirect: stay}}, nil
 }
+
+// String keeps the key out of logs.
+func (c *Client) String() string { return "a Stripe client" }
 
 // get reads one address into out.
 func (c *Client) get(ctx context.Context, path string, query url.Values, out any) error {
@@ -56,25 +62,34 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, out any
 	return json.NewDecoder(answer.Body).Decode(out)
 }
 
-// list reads every page of a list.
+// list reads every page of a list. It fails rather than return only a part.
 func list[T interface{ id() string }](ctx context.Context, c *Client, path string, query url.Values) ([]T, error) {
+	query = maps.Clone(query)
 	query.Set("limit", "100")
 	var all []T
 	for {
 		var page struct {
-			Data []T  `json:"data"`
-			More bool `json:"has_more"`
+			Object string `json:"object"`
+			Data   []T    `json:"data"`
+			More   *bool  `json:"has_more"`
 		}
 		if err := c.get(ctx, path, query, &page); err != nil {
 			return nil, err
 		}
+		if page.Object != "list" || page.Data == nil || page.More == nil {
+			return nil, fmt.Errorf("stripe: %s did not answer with a list", path)
+		}
 		all = append(all, page.Data...)
-		if !page.More {
+		if !*page.More {
 			return all, nil
 		}
-		if len(page.Data) == 0 {
-			return nil, fmt.Errorf("stripe: %s has more to read, but sent an empty page", path)
+		last := ""
+		if n := len(page.Data); n > 0 {
+			last = page.Data[n-1].id()
 		}
-		query.Set("starting_after", page.Data[len(page.Data)-1].id())
+		if last == "" || last == query.Get("starting_after") {
+			return nil, fmt.Errorf("stripe: %s has more to read, but does not say where it goes on", path)
+		}
+		query.Set("starting_after", last)
 	}
 }
