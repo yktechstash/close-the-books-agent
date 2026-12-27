@@ -1,0 +1,65 @@
+package office
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/testsuite"
+
+	"github.com/yktechstash/close-the-books-agent/flows"
+	"github.com/yktechstash/close-the-books-agent/internal/books"
+	"github.com/yktechstash/close-the-books-agent/internal/closing"
+	"github.com/yktechstash/close-the-books-agent/internal/ledger"
+	"github.com/yktechstash/close-the-books-agent/internal/sample"
+)
+
+func TestMonthEnd(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	server, err := testsuite.StartDevServer(ctx, testsuite.DevServerOptions{
+		ExistingPath: os.Getenv("TEMPORAL_CLI"), // downloads one when empty
+		LogLevel:     "error",
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = server.Stop() })
+
+	month := sample.Firm()[1].Month
+	o := &Office{Temporal: server.Client(), Ledger: ledger.NewMemory(), Clients: []books.Month{month}}
+	w := o.Worker()
+	require.NoError(t, w.Start())
+	t.Cleanup(func() { w.Stop() })
+	state := func() *closing.State {
+		t.Helper()
+		s, err := o.State(ctx, month.Client)
+		require.NoError(t, err)
+		return s
+	}
+	require.Nil(t, state(), "nothing has started")
+
+	set, _ := flows.Default()
+	for range 2 { // the second time starts over, after the month has closed
+		require.NoError(t, o.Start(ctx, month.Client, set))
+		s := state()
+		require.Equal(t, "Reviewing", s.Month)
+		require.Len(t, s.Open, 2)
+
+		approve := closing.Decision{By: "Asha", Move: "approve", On: []string{s.Open[0].ID, s.Open[1].ID}}
+		nameless := approve
+		nameless.By = " "
+		err = o.Decide(ctx, month.Client, nameless)
+		require.ErrorIs(t, err, ErrRefused)
+		require.ErrorContains(t, err, "needs the name of the person")
+
+		require.NoError(t, o.Decide(ctx, month.Client, approve))
+		s = state()
+		require.Equal(t, "Closed", s.Month)
+		require.Zero(t, s.Report.Difference)
+
+		err = o.Decide(ctx, month.Client, approve)
+		require.ErrorIs(t, err, ErrRefused, "the month is over")
+	}
+	require.ErrorIs(t, o.Start(ctx, "Nobody", set), ErrRefused)
+}
