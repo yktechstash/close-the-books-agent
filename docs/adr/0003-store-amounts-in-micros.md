@@ -10,4 +10,4 @@ Every amount is a whole number of millionths of its currency unit, so $300.00 is
 ## Consequences
 
 - Stripe sends most currencies in their smallest unit, which is not always a cent, so the conversion depends on the currency.
-- Anything written to QuickBooks must come to a whole smallest unit of its currency, such as a cent or a yen. The agent raises an exception instead of rounding silently.
+- Anything written to QuickBooks must come to a whole smallest unit of its currency, such as a cent or a yen. The engine raises an exception instead of rounding silently.

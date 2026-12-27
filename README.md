@@ -1,6 +1,6 @@
-# Close-the-books agent
+# Multi-way Reconciliation Engine
 
-Bookkeepers close each month by proving that the books match what really happened. This agent does the checking for clients who take payments through Stripe. It follows the Stripe money through QuickBooks and the bank statement, lists the differences, and drafts a fix where one is safe. **Nothing in the books changes until a person approves it.**
+Bookkeepers close each month by proving that the books match what really happened. This engine does the checking for clients who take payments through Stripe. It follows the Stripe money through QuickBooks and the bank statement, lists the differences, and drafts a fix where one is safe. **Nothing in the books changes until a person approves it.**
 
 ![The demo page: Fable Print Shop is $674.96 off, with fixes waiting for approval](docs/demo.png)
 
@@ -21,7 +21,7 @@ flowchart LR
     P -->|check again| C
 ```
 
-For example, a customer pays $398.58 and Stripe keeps a fee of $11.86. The books show one sale of $386.72, which is what was left. The total looks right, but sales and fees are both too low. The agent spots this and offers to record the full sale and the fee.
+For example, a customer pays $398.58 and Stripe keeps a fee of $11.86. The books show one sale of $386.72, which is what was left. The total looks right, but sales and fees are both too low. The engine spots this and offers to record the full sale and the fee.
 
 ## What it will not do
 

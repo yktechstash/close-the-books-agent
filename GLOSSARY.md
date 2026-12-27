@@ -1,11 +1,11 @@
-# Close-the-books agent
+# Multi-way Reconciliation Engine
 
 Checking a month of books against what Stripe and the bank say happened.
 
 ## Language
 
 **Firm**:
-The bookkeeping business that uses the agent.
+The bookkeeping business that uses the engine.
 _Avoid_: Customer, user
 
 **Member**:
