@@ -66,7 +66,7 @@ func TestManyRequestsAtOnce(t *testing.T) {
 
 	set, _ := flows.Default()
 	for range 8 {
-		require.NoError(t, o.Start(ctx, month.Client, set, true))
+		require.NoError(t, o.Start(ctx, month.Client, set, true, "Asha"))
 		found := state().Open
 		began := time.Now()
 		request(func() {

@@ -89,6 +89,7 @@ The workflow lives in [`closing`](../internal/closing/closing.go). Temporal save
 | Two decisions at once | A decision is refused while another is being carried out. |
 | Nobody knowing who decided | A decision needs a name, which comes from the person's Google account once [sign-in](deploy.md#let-people-sign-in) is set up. Without it, people type their own. Finishing an exception without a fix also needs a note. |
 | A firm's own states removing the approval | A file that breaks a safety rule is refused, by the command and again when the month end starts. |
+| Losing the story when a month end is started over | Every step also goes into a permanent history, one line for each check, exception, decision and reminder. |
 | Closing on books that have just changed | The books are checked again before the month can finish. |
 | Cancelling halfway through a decision | The decision finishes first, so the audit trail stays true. |
 | Rounding errors | Amounts are whole numbers of micros (millionths), never floating point. |

@@ -3,6 +3,7 @@ package office
 import (
 	"context"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
+	"github.com/yktechstash/close-the-books-agent/internal/history"
 	"github.com/yktechstash/close-the-books-agent/internal/ledger"
 	"github.com/yktechstash/close-the-books-agent/internal/sample"
 )
@@ -42,13 +44,13 @@ func TestMonthEnd(t *testing.T) {
 	o.Live = map[string]Read{month.Client: func(context.Context, books.Month) (books.Month, error) {
 		return books.Month{}, Refuse("no statement")
 	}}
-	require.ErrorContains(t, o.Start(ctx, month.Client, set, false), "no statement")
+	require.ErrorContains(t, o.Start(ctx, month.Client, set, false, "Asha"), "no statement")
 	require.Nil(t, state(), "nothing starts with books that could not be read")
 	o.Clients[0] = books.Month{Client: month.Client, Start: month.Start, End: month.End}
 	o.Live[month.Client] = func(context.Context, books.Month) (books.Month, error) { return month, nil }
 	for _, over := range []bool{false, true} {
-		require.NoError(t, o.Start(ctx, month.Client, set, over))
-		require.ErrorIs(t, o.Start(ctx, month.Client, set, false), ErrRefused, "it must not wipe someone's work")
+		require.NoError(t, o.Start(ctx, month.Client, set, over, "Asha"))
+		require.ErrorIs(t, o.Start(ctx, month.Client, set, false, "Asha"), ErrRefused, "it must not wipe someone's work")
 		s := state()
 		require.Equal(t, "Reviewing", s.Month)
 		require.Len(t, s.Open, 2)
@@ -66,8 +68,19 @@ func TestMonthEnd(t *testing.T) {
 		err = o.Decide(ctx, month.Client, approve)
 		require.ErrorIs(t, err, ErrRefused, "the month is over")
 	}
+	past, err := o.Ledger.(*ledger.Memory).Recall(ctx, month.Client, time.Time{}, time.Now().Add(time.Hour))
+	require.NoError(t, err)
+	var kinds []history.Kind
+	for _, e := range past {
+		kinds = append(kinds, e.Kind)
+	}
+	first := []history.Kind{history.Checked, history.Found, history.Found, history.Decided, history.Decided,
+		history.Checked, history.Gone, history.Gone, history.Checked, history.MonthMoved}
+	require.Equal(t, slices.Concat(first, []history.Kind{history.StartedOver}, first), kinds, "starting over erases nothing")
+	require.Equal(t, "Asha", past[len(first)].By)
+
 	o.Live[month.Client] = func(context.Context, books.Month) (books.Month, error) { return month, Refuse("offline") }
-	require.ErrorContains(t, o.Start(ctx, month.Client, set, true), "offline")
+	require.ErrorContains(t, o.Start(ctx, month.Client, set, true, "Asha"), "offline")
 	require.Equal(t, "Closed", state().Month, "what was there is not thrown away")
-	require.ErrorIs(t, o.Start(ctx, "Nobody", set, true), ErrRefused)
+	require.ErrorIs(t, o.Start(ctx, "Nobody", set, true, "Asha"), ErrRefused)
 }

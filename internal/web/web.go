@@ -2,6 +2,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -89,10 +90,11 @@ func start(ctx context.Context, o *office.Office, q startRequest) (any, error) {
 	if err != nil {
 		return nil, office.Refuse(err.Error())
 	}
-	if who, ok := ctx.Value(memberKey{}).(signin.Member); ok && q.Over && who.Role != signin.Partner {
+	who, ok := ctx.Value(memberKey{}).(signin.Member)
+	if ok && q.Over && who.Role != signin.Partner {
 		return nil, office.Refuse("starting over clears the audit trail, so it needs a partner")
 	}
-	if err := o.Start(ctx, q.Client, set, q.Over); err != nil {
+	if err := o.Start(ctx, q.Client, set, q.Over, cmp.Or(who.Email, "someone")); err != nil {
 		return nil, err
 	}
 	return now(ctx, o, q.Client)
