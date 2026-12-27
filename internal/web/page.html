@@ -27,19 +27,36 @@ main{padding:20px;max-width:1360px}#error{color:var(--bad);font-weight:600;posit
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:8px 12px;border-top:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}
 th{background:var(--head);color:var(--soft);font-weight:600;font-size:13px}.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}td small{display:block;color:var(--soft);font-size:13px}
 .list{table-layout:fixed}.list>tbody>tr[data-row]{cursor:pointer}.list>tbody>tr[data-row]:hover{background:var(--head)}.list tfoot td{font-weight:600;border-top:2px solid var(--soft)}
-.list .open{border:0;background:none;padding:0;min-height:0;font-weight:600;text-align:start;color:var(--link)}.open::before{content:"";display:inline-block;border:4px solid transparent;border-inline-start:6px solid;margin-inline-end:6px}.open[aria-expanded=true]::before{transform:translate(-2px,2px) rotate(90deg)}
+.list td.n small{white-space:normal}.list .open{border:0;background:none;padding:0;min-height:0;font-weight:600;text-align:start;color:var(--link)}.open::before{content:"";display:inline-block;border:4px solid transparent;border-inline-start:6px solid;margin-inline-end:6px}.open[aria-expanded=true]::before{transform:translate(-2px,2px) rotate(90deg)}
+.icon{width:18px;height:18px;flex:none;vertical-align:-4px;margin-inline-end:7px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.logo{width:20px;height:20px;padding:3px;border-radius:3px;background:#fff;vertical-align:-5px;margin-inline-end:7px}.brand{white-space:nowrap}.brief{display:none}
 .settled{color:var(--soft)}.bad{color:var(--bad);font-weight:600}.detail>td{background:var(--head);padding:14px 16px}.detail p{margin:10px 0}
 /* Two records in one row: what differs is filled in, and a gap says which side lacks the record. */
 .compare{background:var(--bg);border:1px solid var(--rule);min-width:600px;table-layout:fixed}.compare .sign{width:38px;text-align:center;border-inline:1px solid var(--rule);color:var(--soft);padding-inline:0}
 .compare .side{color:var(--ink);font-size:14px}.compare .off .sign{color:var(--bad);font-weight:700}.compare .wrong{background:var(--wrong)}.compare .wrong.cell{color:var(--bad);font-weight:600}
 .compare .none{color:var(--bad);font-weight:600;text-align:center;vertical-align:middle;background:repeating-linear-gradient(135deg,transparent 0 7px,var(--wrong) 7px 14px)}.compare .sum td{font-weight:600;border-top:2px solid var(--soft)}
 @media(max-width:800px){.frame{display:block}nav{display:flex;overflow-x:auto;padding:0;border-bottom:1px solid var(--rule)}nav h2{display:none}nav button{width:auto;flex:none;border-inline-start:0;border-bottom:3px solid transparent}main{padding:14px 12px}
-.key{grid-template-columns:repeat(2,minmax(0,1fr))}.key div{border-inline-start:0;border-top:1px solid var(--rule)}.key div:first-child{border-top:1px solid var(--rule)}.key div:nth-child(5){grid-column:1/-1}.meter{grid-template-columns:minmax(0,1fr)}.list,.list>*,.detail,.detail>td{display:block}.list>*>tr:not(.detail){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 104px}.list>tfoot td:first-child{grid-column:span 2}.list .w{display:none}.list>*>tr>*{padding:8px;width:auto!important}
+.key{grid-template-columns:repeat(2,minmax(0,1fr))}.key div{border-inline-start:0;border-top:1px solid var(--rule)}.key div:first-child{border-top:1px solid var(--rule)}.key div:nth-child(5){grid-column:1/-1}.meter{grid-template-columns:minmax(0,1fr)}.list,.list>*,.detail,.detail>td{display:block}.list>*>tr:not(.detail){display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) 104px 126px 128px}.list>tfoot td:first-child{grid-column:span 2}.list .w{display:none}.list>*>tr>*{padding:8px;width:auto!important}
 /* On a phone each record is a stack of its three cells, so both sides still fit next to each other. */
 .compare,.compare>*{display:block;min-width:0}.compare tr:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);grid-auto-flow:dense;border-top:1px solid var(--rule)}.compare tr.names{display:none!important}
 .compare tr>*{border-top:0!important;padding:3px 8px!important;text-align:start}.compare .l{grid-column:1}.compare .r{grid-column:3}.compare tr>.sign{grid-column:2;grid-row:1/span 3;width:auto;padding:3px 0!important;text-align:center}.compare .none{grid-row:1/span 3;display:grid;place-content:center;text-align:center}
 input,select{font-size:16px}button{min-height:44px}}
+@media(max-width:620px){.list>*>tr:not(.detail){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 112px}.list .m{display:none}.brief{display:block}}
 </style></head><body>
+<!-- The logos of Stripe and QuickBooks belong to them. Keep each one unaltered and next to its name. -->
+<svg hidden>
+<symbol id="i-stripe" viewBox="0 0 24 24"><path fill="#635bff" d="M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C18.252.975 15.697 0 12.165 0 9.667 0 7.589.654 6.104 1.872 4.56 3.147 3.757 4.992 3.757 7.218c0 4.039 2.467 5.76 6.476 7.219 2.585.92 3.445 1.574 3.445 2.583 0 .98-.84 1.545-2.354 1.545-1.875 0-4.965-.921-6.99-2.109l-.9 5.555C5.175 22.99 8.385 24 11.714 24c2.641 0 4.843-.624 6.328-1.813 1.664-1.305 2.525-3.236 2.525-5.732 0-4.128-2.524-5.851-6.594-7.305h.003z"/></symbol>
+<symbol id="i-quickbooks" viewBox="0 0 24 24"><path fill="#2ca01c" d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm.642 4.1335c.9554 0 1.7296.776 1.7296 1.7332v9.0667h1.6c1.614 0 2.9275-1.3156 2.9275-2.933 0-1.6173-1.3136-2.9333-2.9276-2.9333h-.6654V7.3334h.6654c2.5722 0 4.6577 2.0897 4.6577 4.667 0 2.5774-2.0855 4.6666-4.6577 4.6666H12.642zM7.9837 7.333h3.3291v12.533c-.9555 0-1.73-.7759-1.73-1.7332V9.0662H7.9837c-1.6146 0-2.9277 1.316-2.9277 2.9334 0 1.6175 1.3131 2.9333 2.9277 2.9333h.6654v1.7332h-.6654c-2.5725 0-4.6577-2.0892-4.6577-4.6665 0-2.5771 2.0852-4.6666 4.6577-4.6666Z"/></symbol>
+<symbol id="i-mismatch" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M16 5 8 19"/></symbol>
+<symbol id="i-duplicate" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol>
+<symbol id="i-after_fees" viewBox="0 0 24 24"><path d="M19 5 5 19M9 6.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M20 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0"/></symbol>
+<symbol id="i-wrong_amount" viewBox="0 0 24 24"><path d="M12 3v18M16.5 8c-.8-1.600-2.300-2.300-4.500-2.300-2.600 0-4.300 1.100-4.300 3 0 4.300 9 2.200 9 6.600 0 2-1.900 3.100-4.700 3.100-2.500 0-4.200-.9-5-2.600"/></symbol>
+<symbol id="i-missing" viewBox="0 0 24 24"><path d="M6 3h3M13 3h1l5 5v2M19 14v2M19 20v1h-2M13 21h-3M6 21H5v-3M5 14v-3M5 7V3"/></symbol>
+<symbol id="i-unexpected" viewBox="0 0 24 24"><path d="M12 8v5M12 16v.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></symbol>
+<symbol id="i-unclear" viewBox="0 0 24 24"><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.500v.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></symbol>
+<symbol id="i-not_received" viewBox="0 0 24 24"><path d="M3 10h18l-9-6zM6 10v8M10 10v8M14 10v8M18 10v8M3 20h18"/></symbol>
+<symbol id="i-unknown_deposit" viewBox="0 0 24 24"><path d="M12 3v11M8 10l4 4 4-4M4 15v5h16v-5"/></symbol>
+</svg>
 <header><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#4c8fe8"/><path d="M6 9h12M6 15h12" stroke="#fff" stroke-width="2.5"/></svg><h1>Close the books</h1>
 <div class="row" id="signed" hidden><span id="who"></span><button id="out">Sign out</button></div>
 <div class="row" id="typed" hidden><label for="me">Reviewer</label><input id="me" maxlength="60" autocomplete="name" placeholder="Your name, for the audit trail"></div></header>
@@ -51,13 +68,16 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const cash=(m,c)=>(m<0?'-':'')+(c==='SGD'?'S$':'$')+(Math.abs(m)/1e6).toLocaleString('en-US',{minimumFractionDigits:2});
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-let all=[],at=0,busy=false,tab='problems';
-const unfolded=new Set(); // the problems whose records are showing
+let all=[],at=0,busy=false,tab='mismatches';
+const unfolded=new Set(); // the mismatches whose records are showing
 $('me').value=localStorage.getItem('me')||'';
 $('me').addEventListener('input',()=>localStorage.setItem('me',$('me').value));
 
-const status=c=>c.problem?'Problem':!c.state?'Not started':c.state.open?.length?`${c.state.open.length} to decide`:c.state.month;
+const status=c=>c.problem?'Could not load':!c.state?'Not started':c.state.open?.length?`${c.state.open.length} to decide`:c.state.month;
 const day=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const icon=k=>`<svg class="icon" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+const logo=(k,name)=>`<span class="brand"><svg class="logo" aria-hidden="true"><use href="#i-${k}"/></svg>${name}</span>`;
+const stripe=logo('stripe','Stripe'),books=logo('quickbooks','QuickBooks'),bankName=`<span class="brand">${icon('not_received')}Bank</span>`;
 const box=(title,body,tools='')=>`<section class="box"><div class="row"><h2>${title}</h2>${tools}</div>${body}</section>`;
 const start=(c,first)=>box(first?'Start the month end':'Start over',`<div class="pad" style="padding-top:0"><p class="soft">${first?'This compares Stripe, the bank statement and QuickBooks, and lists what does not add up.'
 :`${c.month?`This reads the records of ${esc(c.client)} again`:`This puts the books of ${esc(c.client)} back as they were`} and clears the audit trail.`}</p>
@@ -65,12 +85,12 @@ const start=(c,first)=>box(first?'Start the month end':'Start over',`<div class=
 <button class="${first?'go':''}" data-start="${first?'':'over'}">${first?'Start the month end':'Start over'}</button></div></div>`);
 const bank=c=>c.month?box('Bank statement',`<div class="pad" style="padding-top:0"><p class="soft">A CSV file from the bank for ${esc(c.month)}. It is used the next time this month end starts. Fixes that you approve here do not change QuickBooks yet.</p>
 <div class="row"><input type="file" id="file" accept=".csv,text/csv" aria-label="Bank statement"><button data-upload>Upload</button><span id="kept" role="status"></span></div></div>`):'';
-const kinds={duplicate:['Entered twice','The books have an extra copy of this record.'],after_fees:['Entered after fees',"The books show what was left after Stripe's fee, instead of the full sale and the fee. The total still comes out right, but sales and fees are both too low."],
+const kinds={duplicate:['Multi-charge','This is in QuickBooks more times than in Stripe. The extra entry exists only in the books, so it does not mean that the customer was charged again.'],after_fees:['Entered after fees',"The books show what was left after Stripe's fee, instead of the full sale and the fee. The total still comes out right, but sales and fees are both too low."],
 wrong_amount:['Wrong amount','Both sides have this record, but the amounts differ.'],missing:['Missing from the books','Stripe has this record, but the books do not.'],unexpected:['Not in Stripe','The books have this record, but Stripe does not.'],
 unclear:['Cannot be proven','These may be the same money, but their details do not prove it.'],not_received:['Not received by the bank','Stripe sent this payout, but the bank statement does not show it.'],unknown_deposit:['Unknown bank line','This is on the bank statement, but no payout from Stripe explains it.']};
 const atBank=x=>x.type==='not_received'||x.type==='unknown_deposit';
 const sum=l=>l.reduce((n,e)=>n+(e?.amount||0),0);
-// The records behind a problem, as pairs. An extra copy comes after the pair it repeats.
+// The records behind a mismatch, as pairs. An extra copy comes after the pair it repeats.
 const pairs=(x,s)=>{const e=x.expected||[],a=x.actual||[],out=[];
 if(x.type==='duplicate')for(const m of s.report.matches||[])if(m.expected.kind===a[0].kind&&m.expected.reference===a[0].reference&&m.expected.amount===a[0].amount)out.push([m.expected,m.actual,'=']);
 const sign=x.type==='unclear'&&(e.length!==1||a.length!==1)?'?':'≠';
@@ -85,7 +105,7 @@ const signs={'=':'agrees with','≠':'does not agree with','?':'may be the same 
 const compare=(rows,isBank,c,total)=>{const none=isBank?['Stripe did not send this','Not on the bank statement']:[rows[0][2]==='='?'No second one in Stripe':'Not in Stripe','Not in the books'];
 const names='<th>Record</th><th style="width:104px">Date</th><th class="n" style="width:104px">Amount</th>';
 const l=sum(rows.map(r=>r[0])),r=sum(rows.map(r=>r[1]));
-return `<div class="scroll"><table class="compare"><thead><tr><th class="side l" colspan="3">Stripe</th><th class="sign"></th><th class="side r" colspan="3">${isBank?'Bank statement':'Books (QuickBooks)'}</th></tr><tr class="names">${names}<th class="sign"></th>${names}</tr></thead>
+return `<div class="scroll"><table class="compare"><thead><tr><th class="side l" colspan="3">${stripe}</th><th class="sign"></th><th class="side r" colspan="3">${isBank?bankName+' statement':books}</th></tr><tr class="names">${names}<th class="sign"></th>${names}</tr></thead>
 <tbody>${rows.map(([e,a,g])=>`<tr${g==='='?'':' class="off"'}>${cells(e,a,g,none[0],c,'l')}<td class="sign"><span role="img" aria-label="${signs[g]}">${g}</span></td>${cells(a,e,g,none[1],c,'r')}</tr>`).join('')}
 ${total?`<tr class="sum"><td class="l" colspan="2">Total</td><td class="l n">${cash(l,c)}</td><td class="sign">${l===r?'=':'≠'}</td><td class="r" colspan="2">Total</td><td class="r n">${cash(r,c)}</td></tr>`:''}</tbody></table></div>`};
 const fix=(x,c)=>{const list=l=>l.map(e=>`${e.kind} of ${cash(e.amount,c)}`).join(' and ');
@@ -94,22 +114,25 @@ const detail=(x,rows,c)=>{const e=x.explanation;return `<p style="margin-top:0">
 <p>${x.fix?`<b>Proposed fix:</b> ${esc(fix(x,c))}. Both sides then agree.`:'<b>No proposed fix.</b> A person has to find out what happened.'}${e.check_first?` <span class="soft">Check first: ${esc(e.check_first)}</span>`:''}</p>
 ${x.moves?.length?`<div class="row">${x.moves.map(m=>`<button class="${m==='approve'?'go':''}" data-move="${esc(m)}" data-id="${esc(x.id)}">${esc(cap(m))}</button>`).join('')}
 <input aria-label="Note" maxlength="500" placeholder="Note, such as who confirmed it"></div>`:''}`};
-// One table of problems. Its variances add up to the difference at the top of the page.
-const problems=(title,l,s,c,isBank,done)=>{if(!l.length)return '';let left=0,right=0;
+// Why records that come to the same total are still a mismatch.
+const hidden=(x,c)=>{const [e,fee]=x.expected||[],a=(x.actual||[])[0];
+return x.type==='after_fees'&&fee?`${cash(Math.abs(fee.amount),c)} fee missing`:e&&a&&ref(e)!==ref(a)?'Invoice differs':'No proof'};
+// One table of mismatches. Its variances add up to the difference at the top of the page.
+const mismatches=(title,l,s,c,isBank,done)=>{if(!l.length)return '';let left=0,right=0;
 const body=l.map(x=>{const rows=pairs(x,s),e=sum(rows.map(r=>r[0])),a=sum(rows.map(r=>r[1])),one=(x.actual||[])[0]||x.expected[0],on=unfolded.has(x.id);left+=e;right+=a;
-return `<tr data-row="${esc(x.id)}" class="${done(x)?'settled':''}"><td><button class="open" aria-expanded="${on}">${esc(kinds[x.type]?.[0]||x.explanation.title)}</button></td><td>${esc(cap(one.kind))}<small>${esc(ref(one))}</small></td><td class="w">${day(one.date)}</td>
-<td class="n w">${cash(e,c)}</td><td class="n w">${cash(a,c)}</td><td class="n${a-e?' bad':''}">${a>e?'+':''}${cash(a-e,c)}</td><td class="w"><span class="tag ${done(x)?'':'wait'}">${esc(x.state)}</span></td></tr>
+return `<tr data-row="${esc(x.id)}" class="${done(x)?'settled':''}"><td><button class="open" aria-expanded="${on}">${kinds[x.type]?icon(x.type):''}${esc(kinds[x.type]?.[0]||x.explanation.title)}</button></td><td>${esc(cap(one.kind))}<small>${esc(ref(one))}</small><small class="brief">Stripe ${cash(e,c)}<br>${isBank?'Bank':'Books'} ${cash(a,c)}</small></td><td class="w">${day(one.date)}</td>
+<td class="n m">${cash(e,c)}</td><td class="n m">${cash(a,c)}</td><td class="n${a-e?' bad':''}">${a>e?'+':''}${cash(a-e,c)}${a-e?'':`<small class="bad">${hidden(x,c)}</small>`}</td><td class="w"><span class="tag ${done(x)?'':'wait'}">${esc(x.state)}</span></td></tr>
 <tr class="detail" ${on?'':'hidden'}><td colspan="7">${detail(x,rows,c)}</td></tr>`}).join('');
-return box(title,`<table class="list"><thead><tr><th style="width:21%">Problem</th><th>Record</th><th class="w">Date</th><th class="n w">Stripe</th><th class="n w">${isBank?'Bank':'Books'}</th><th class="n">Variance</th><th class="w">Status</th></tr></thead>
-<tbody>${body}</tbody><tfoot><tr><td colspan="2">Total</td><td class="w"></td><td class="n w">${cash(left,c)}</td><td class="n w">${cash(right,c)}</td><td class="n">${right>left?'+':''}${cash(right-left,c)}</td><td class="w"></td></tr></tfoot></table>`)};
-// Offer a move for several problems at once when it is the fix for all of them.
+return box(title,`<table class="list"><thead><tr><th style="width:21%">Mismatch</th><th>Record</th><th class="w">Date</th><th class="n m">${stripe}</th><th class="n m">${isBank?bankName:books}</th><th class="n">Variance</th><th class="w">Status</th></tr></thead>
+<tbody>${body}</tbody><tfoot><tr><td colspan="2">Total</td><td class="w"></td><td class="n m">${cash(left,c)}</td><td class="n m">${cash(right,c)}</td><td class="n">${right>left?'+':''}${cash(right-left,c)}</td><td class="w"></td></tr></tfoot></table>`)};
+// Offer a move for several mismatches at once when it is the fix for all of them.
 const together=open=>{const g={};
 for(const x of open)if(x.fix)for(const m of x.moves||[])if(m==='approve'||m==='propose fix')(g[m]??=[]).push(x.id);
 return Object.entries(g).filter(([,ids])=>ids.length>1).map(([m,ids])=>`<button class="go" data-move="${esc(m)}" data-ids="${esc(JSON.stringify(ids))}">${m==='approve'?`Approve all ${ids.length} fixes`:`${esc(cap(m))}: all ${ids.length}`}</button>`).join('')};
 const lanes=(s,key,title)=>{const n={};
 for(const r of s.records||[])if(r.id.startsWith(key))n[r.state]=(n[r.state]||0)+1;
 return `<p><b>${title}:</b> ${Object.entries(n).map(([k,v])=>`${v} ${esc(k)}`).join(', ')}</p>`};
-// "duplicate:qb_ch_9@5f0c21ab" names a problem by its type and first record.
+// "duplicate:qb_ch_9@5f0c21ab" names a mismatch by its type and first record.
 const about=e=>{const [type,id]=(e.exception||'').split('@')[0].split(':');return kinds[type]?`${kinds[type][0]}, ${id}`:e.exception||e.record||''};
 const line=e=>`<tr><td style="white-space:nowrap">${esc(new Date(e.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</td><td>${esc(e.by)}</td><td>${esc(cap(e.action))}<small>${esc(about(e))}</small></td><td>${e.from&&e.from!==e.to?`${esc(e.from)} → ${esc(e.to)}`:''}</td><td>${esc(e.note)}</td></tr>`;
 const draw=()=>{
@@ -122,11 +145,11 @@ const matched=r.matches||[],banked=r.bank_matches||[],transit=r.in_transit||[],m
 const count=(l,side)=>l.reduce((n,x)=>n+(x[side]||[]).length,0),atBooks=every.filter(x=>!atBank(x)),banking=every.filter(atBank);
 const inStripe=matched.length+count(atBooks,'expected'),inBooks=matched.length+count(atBooks,'actual'),inBank=banked.length+count(banking,'actual');
 const short=banking.reduce((n,x)=>n+sum(x.actual||[])-sum(x.expected||[]),0);
-const tabs={problems:`Problems (${open.length})`,matched:`Matched (${matched.length})`,bank:`Bank (${banked.length+transit.length})`,audit:'Audit trail',setup:'Setup'};
+const tabs={mismatches:`${icon('mismatch')}Mismatches (${open.length})`,matched:`Matched (${matched.length})`,bank:`Bank (${banked.length+transit.length})`,audit:'Audit trail',setup:'Setup'};
 const pane={
-problems:()=>`${every.length?'':box('No problems found','<p class="pad" style="padding-top:0">Every record in Stripe matches an entry in the books.</p>')}
+mismatches:()=>`${every.length?'':box('No mismatches found','<p class="pad" style="padding-top:0">Every record in Stripe matches an entry in the books.</p>')}
 ${open.length?`<div class="row" style="margin-top:16px">${together(open)}<button data-unfold>${every.every(x=>unfolded.has(x.id))?'Hide all records':'Show all records'}</button></div>`:''}
-${problems('Stripe against the books',atBooks,s,m,false,done)}${problems('Stripe against the bank',banking,s,m,true,done)}`,
+${mismatches(`${stripe} against ${books}`,atBooks,s,m,false,done)}${mismatches(`${stripe} against ${bankName}`,banking,s,m,true,done)}`,
 matched:()=>box('Records that agree',compare(matched.map(x=>[x.expected,x.actual,'=']),false,m,true),'<input id="find" type="search" aria-label="Find a record" placeholder="Find an invoice, date or amount">'),
 bank:()=>box('Payouts the bank received',compare(banked.map(x=>[x.expected,x.actual,'=']),true,m,true))+box('Still on the way to the bank',`<p class="pad soft" style="padding-top:0">Normal at month end. These usually arrive in the first days of the next month.</p><div class="scroll"><table><thead><tr><th>Record</th><th>Date</th><th class="n">Amount after fees</th></tr></thead>
 <tbody>${transit.map(e=>`<tr>${cells(e,undefined,'=','',m,'')}</tr>`).join('')}</tbody></table></div>`),
@@ -134,8 +157,8 @@ audit:()=>box('Audit trail',`<div class="scroll"><table><thead><tr><th>Time</th>
 setup:()=>box('Where every record stands',`<div class="pad" style="padding-top:0">${lanes(s,'books/','Books')}${lanes(s,'bank/','Bank')}</div>`)+bank(c)+start(c,false)};
 $('view').innerHTML=`<div class="row"><h2 class="name">${esc(c.client)}</h2><span class="tag ${open.length?'wait':'done'}">${esc(s.month)}</span></div>
 <p class="soft">Reconciliation for ${month}${s.busy?'. The agent is still working on this, so load the page again in a moment.':''}</p>
-<dl class="box key"><div><dt>Stripe total</dt><dd>${cash(r.expected,m)}</dd></div><div><dt>Books total</dt><dd>${cash(r.books,m)}</dd></div>
-<div><dt>${off?`Books too ${off>0?'high':'low'} by`:'Difference'}</dt><dd class="${off?'bad':''}">${cash(Math.abs(off),m)}</dd></div><div><dt>Problems to decide</dt><dd>${open.length}</dd></div><div><dt>Variance at the bank</dt><dd class="${short?'bad':''}">${cash(short,m)}</dd></div>
+<dl class="box key"><div><dt>${stripe} total</dt><dd>${cash(r.expected,m)}</dd></div><div><dt>${books} total</dt><dd>${cash(r.books,m)}</dd></div>
+<div><dt>${off?`Books too ${off>0?'high':'low'} by`:'Difference'}</dt><dd class="${off?'bad':''}">${cash(Math.abs(off),m)}</dd></div><div><dt>Mismatches to decide</dt><dd>${open.length}</dd></div><div><dt>Variance at the bank</dt><dd class="${short?'bad':''}">${cash(short,m)}</dd></div>
 <div class="meter"><span>${matched.length} of ${inStripe} Stripe records agree with the books</span><i style="--part:${inStripe?matched.length/inStripe*100:100}%"></i><span>Checked: ${inStripe} from Stripe, ${inBooks} from QuickBooks, ${inBank} from the bank</span></div></dl>
 ${s.moves?.length?box('Month end',`<div class="row" style="padding-top:0">${s.moves.map(x=>`<button data-move="${esc(x)}">${esc(cap(x))}</button>`).join('')}<input aria-label="Note" maxlength="500" placeholder="Note"></div>`):''}
 <div class="tabs">${Object.entries(tabs).map(([k,v])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${v}</button>`).join('')}</div>${pane[tab]()}`};
@@ -150,7 +173,7 @@ if(!r.ok)throw Error(out.error||'the server refused');
 return out;
 }catch(e){$('error').textContent=cap(e.message)+'.'}
 finally{busy=false;document.querySelectorAll('main button').forEach(b=>b.disabled=false)}};
-// Opens the next problem, so its records are in view without a click.
+// Opens the next mismatch, so its records are in view without a click.
 const first=()=>{const x=all[at].state?.open?.[0];if(x)unfolded.add(x.id);draw()};
 document.addEventListener('click',async ev=>{
 const row=ev.target.closest('[data-row]');
@@ -160,7 +183,7 @@ if(b.id==='out'){const r=await fetch('/signout',{method:'POST'}).catch(()=>null)
 if(r?.ok)document.body.textContent='You are signed out. Load the page to sign in again.';
 else $('error').textContent='You could not be signed out, so try again.';
 return}
-if(b.dataset.client){at=+b.dataset.client;tab='problems';$('error').textContent='';return first()}
+if(b.dataset.client){at=+b.dataset.client;tab='mismatches';$('error').textContent='';return first()}
 if(b.dataset.tab){tab=b.dataset.tab;return draw()}
 if('unfold' in b.dataset){const s=all[at].state,ids=[...s.open||[],...s.settled||[]].map(x=>x.id),on=!ids.every(id=>unfolded.has(id));for(const id of ids)unfolded[on?'add':'delete'](id);return draw()}
 if(ev.detail>1&&(b.dataset.ids||b.dataset.start==='over'))return; // a double click is not a yes
