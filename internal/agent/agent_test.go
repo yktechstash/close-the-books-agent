@@ -24,7 +24,7 @@ func (d *desk) Look(context.Context, string) (Sight, error) {
 	if d.settled {
 		return Sight{Over: d.over}, nil
 	}
-	return Sight{Cases: []investigate.Case{about("fee:1@a")}, Open: []string{"fee:1@a"}}, nil
+	return Sight{Cases: []investigate.Case{about("fee:1@a")}}, nil
 }
 
 func (d *desk) Tell(_ context.Context, n News) error {
