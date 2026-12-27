@@ -21,7 +21,7 @@ import (
 )
 
 func main() {
-	site, err := web.New(office.Share(open), os.Getenv("SITE_PASSWORD"))
+	lock, err := web.Password(os.Getenv("SITE_PASSWORD"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func main() {
 	if port == "" {
 		port = "3000"
 	}
-	s := &http.Server{Addr: ":" + port, Handler: site, ReadHeaderTimeout: 10 * time.Second}
+	s := &http.Server{Addr: ":" + port, Handler: web.New(office.Share(open), lock), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(s.ListenAndServe())
 }
 
