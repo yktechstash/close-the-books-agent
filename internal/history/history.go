@@ -21,6 +21,8 @@ const (
 	MonthMoved  Kind = "month_moved"  // the month end itself changed state
 	Reminded    Kind = "reminded"     // people were reminded that the month end is waiting
 	StartedOver Kind = "started_over" // a month end was thrown away to begin again
+	Asked       Kind = "asked"        // the agent brought a problem to people, with its advice in Note
+	Followed    Kind = "followed"     // the agent saw that what it asked about is settled
 )
 
 // Event is one line of the history. Fields that say nothing about its kind stay empty.
