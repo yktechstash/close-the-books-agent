@@ -19,10 +19,14 @@ func TestMembersAreInvitedByEmail(t *testing.T) {
 	require.Equal(t, Member{"ada@example.com", Partner}, ada)
 	_, ok = all.Find("eve@example.com")
 	require.False(t, ok)
+	_, ok = Members{"kim@example.com": Partner}.Find("\u212aim@example.com") // a Kelvin sign
+	require.False(t, ok)
 
 	for list, says := range map[string]string{
 		"":                               "nobody is invited",
 		"ada=partner":                    "not an email address",
+		"a@b.co c@d.co=partner":          "not an email address",
+		"\u212aim@b.co=partner":          "cannot have",
 		"ada@example.com":                "preparer or a partner",
 		"ada@example.com=admin":          "preparer or a partner",
 		"a@b.co=partner,A@b.co=preparer": "listed twice",

@@ -43,6 +43,7 @@ func (s *Sessions) Seal(email string, now time.Time) (string, error) {
 }
 
 // Open returns the email address in a note, unless the note was changed or is too old.
+// The person may no longer be invited, so look them up with Members.Find each time.
 func (s *Sessions) Open(note string, now time.Time) (string, bool) {
 	body, signature, _ := strings.Cut(note, ".")
 	if !hmac.Equal([]byte(signature), []byte(s.sign(body))) {

@@ -4,6 +4,7 @@ package signin
 import (
 	"errors"
 	"fmt"
+	"net/mail"
 	"strings"
 )
 
@@ -31,9 +32,12 @@ func ParseMembers(list string) (Members, error) {
 		if entry = strings.TrimSpace(entry); entry == "" {
 			continue
 		}
+		if !plain(entry) {
+			return nil, fmt.Errorf("%q has letters that an email address here cannot have", entry)
+		}
 		email, role, _ := strings.Cut(entry, "=")
 		email, role = clean(email), strings.TrimSpace(role)
-		if !strings.Contains(email, "@") {
+		if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
 			return nil, fmt.Errorf("%q is not an email address", email)
 		}
 		if r := Role(role); r != Preparer && r != Partner {
@@ -52,9 +56,18 @@ func ParseMembers(list string) (Members, error) {
 
 // Find returns the member with an email address, if they were invited.
 func (m Members) Find(email string) (Member, bool) {
+	if !plain(email) {
+		return Member{}, false
+	}
 	email = clean(email)
 	role, ok := m[email]
 	return Member{email, role}, ok
 }
 
 func clean(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
+
+// plain reports whether an address is only ASCII. Some other letters turn into
+// ASCII ones in lower case, which could make one address look like another.
+func plain(email string) bool {
+	return !strings.ContainsFunc(email, func(r rune) bool { return r > 127 })
+}
