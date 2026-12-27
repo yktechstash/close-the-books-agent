@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
@@ -17,6 +18,7 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
+	"github.com/yktechstash/close-the-books-agent/internal/history"
 )
 
 // Ledger is where the books live. Put replaces a client's month.
@@ -61,8 +63,9 @@ func (o *Office) Worker() worker.Worker {
 }
 
 // Start puts a client's books back as they were and begins the month end. One
-// that was started before is thrown away only if the caller says over.
-func (o *Office) Start(ctx context.Context, name string, set flows.Set, over bool) error {
+// that was started before is thrown away only if the caller says over. The
+// history keeps what happened in it, and who started over.
+func (o *Office) Start(ctx context.Context, name string, set flows.Set, over bool, by string) error {
 	m, err := o.month(name)
 	if err != nil {
 		return err
@@ -90,7 +93,7 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 		}
 	}
 	if over {
-		if err = o.Temporal.TerminateWorkflow(ctx, id, "", "started over"); err != nil && !notFound(err) {
+		if err := o.discard(ctx, id, m, by); err != nil {
 			return err
 		}
 	}
@@ -103,6 +106,37 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 	}, closing.CloseMonth, closing.Request{Client: m.Client, Flows: set})
 	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
 		return errStarted
+	}
+	return err
+}
+
+// discard ends a month end, if there is one, and says so in the history.
+func (o *Office) discard(ctx context.Context, id string, m books.Month, by string) error {
+	old, err := o.Temporal.DescribeWorkflowExecution(ctx, id, "")
+	if notFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, a := range old.PendingActivities {
+		if name := a.ActivityType.GetName(); name == "ApplyFix" || name == "Remember" { // ending it now would leave a gap in the history
+			return Refuse("this month end is still saving its work, so try again in a moment")
+		}
+	}
+	info := old.WorkflowExecutionInfo
+	run := info.Execution.RunId
+	if err := o.Ledger.Remember(ctx, []history.Event{{ // the ID keeps a second try from adding it twice
+		ID: run + "/over", Client: m.Client, Month: m.Start, At: time.Now(), By: by, Kind: history.StartedOver,
+	}}); err != nil {
+		return err
+	}
+	err = o.Temporal.TerminateWorkflow(ctx, id, run, "started over")
+	if notFound(err) && info.Status == enums.WORKFLOW_EXECUTION_STATUS_RUNNING {
+		return errStarted // someone else ended it just now, and may have begun again
+	}
+	if notFound(err) {
+		return nil
 	}
 	return err
 }

@@ -65,3 +65,7 @@ _Avoid_: Resolved, closed
 **Proposed fix**:
 A change to the books that is waiting for approval.
 _Avoid_: Correction
+
+**History**:
+Everything that happened to a **Client**'s books, one line at a time. It is never erased, unlike the audit trail of one month end.
+_Avoid_: Log
