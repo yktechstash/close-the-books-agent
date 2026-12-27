@@ -13,7 +13,8 @@ flowchart TD
         FC[cmd/flows<br/>draws a firm's states]
         SV[cmd/server<br/>runs the live site]
     end
-    SV --> WB[web<br/>pages, password]
+    SV --> WB[web<br/>pages, locks]
+    WB --> SI[signin<br/>members, Google]
     WB --> OF[office<br/>starts month ends, passes on decisions]
     OF --> CL
     WK --> CL[closing<br/>workflow, decisions, audit trail]
@@ -86,7 +87,7 @@ The workflow lives in [`closing`](../internal/closing/closing.go). Temporal save
 | Approving something that has since changed | An exception's ID includes a hash of its details. The ledger checks the books again and refuses an ID that is no longer there. |
 | Applying a fix twice after a lost reply | Each approval has its own key, and the ledger ignores a key it has already applied. |
 | Two decisions at once | A decision is refused while another is being carried out. |
-| Nobody knowing who decided | A decision needs a name, and finishing an exception without a fix also needs a note. |
+| Nobody knowing who decided | A decision needs a name, which comes from the person's Google account once [sign-in](deploy.md#let-people-sign-in) is set up. Without it, people type their own. Finishing an exception without a fix also needs a note. |
 | A firm's own states removing the approval | A file that breaks a safety rule is refused, by the command and again when the month end starts. |
 | Closing on books that have just changed | The books are checked again before the month can finish. |
 | Cancelling halfway through a decision | The decision finishes first, so the audit trail stays true. |
@@ -96,7 +97,7 @@ The workflow lives in [`closing`](../internal/closing/closing.go). Temporal save
 
 - **Connections.** `closing` reaches the books through a small `Ledger` interface with two methods, `Load` and `Apply`. One ledger keeps them in memory, and one in Postgres. Both hold invented books. Stripe, bank file and QuickBooks connections would go behind it.
 - **Large months.** The report and every record travel inside the workflow, and Temporal limits that to about 2 MB. A month with many thousands of records needs them stored outside it.
-- **Reminders and sign-in.** Reminders are only logged. The live site has one shared password. The name on a decision is typed in, and nothing proves who typed it.
+- **Reminders.** They are only logged.
 - **Other money.** Only the QuickBooks account that holds Stripe money is checked, and only bank lines that mention Stripe.
 - **AI wording.** Explanations use fixed sentences.
 - **A replay test.** Nothing checks yet that a workflow already running would survive a change to its code.

@@ -8,6 +8,17 @@ Checking a month of books against what Stripe and the bank say happened.
 The bookkeeping business that uses the agent.
 _Avoid_: Customer, user
 
+**Member**:
+A person who signs in for a **Firm**.
+_Avoid_: User, account
+
+**Preparer**:
+A **Member** who works through the **Exceptions** but cannot approve a **Proposed fix**.
+
+**Partner**:
+A **Member** who can also approve a **Proposed fix**.
+_Avoid_: Admin
+
 **Client**:
 A business whose books a **Firm** keeps.
 _Avoid_: Tenant, account

@@ -27,9 +27,25 @@ Vercel runs a program only while it answers a request. So the connections and th
 
 Every push to `main` deploys by itself. If the site shows an error, the project's Logs page says why.
 
+## Let people sign in
+
+Until this is set up, everyone shares one password. Afterwards the password no longer works.
+
+1. In [Google Cloud](https://console.cloud.google.com/auth/clients), create an OAuth client for a web application. Add `https://<your site>/signin/callback` as an authorized redirect URI. Ask for no extra permissions, and publish the app so that it leaves testing.
+2. Add these settings in Vercel, then deploy again:
+
+   | Setting | Value |
+   |---|---|
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 1 |
+   | `SITE_URL` | The address of the site, such as `https://books.example.com` |
+   | `SESSION_SECRET` | At least 32 random characters, such as the output of `openssl rand -hex 32` |
+   | `MEMBERS` | Who may sign in, such as `ada@gmail.com=partner, bo@gmail.com=preparer` |
+
+Approving a fix and starting a month end over need a partner. A preparer can do everything else. Each address must be Gmail or managed by a company on Google. To remove someone, take them off the list and deploy again. Changing `SESSION_SECRET` signs everyone out.
+
 ## Limits
 
-- **Sign-in.** Everyone shares one password and types their own name. That suits a test with invented books, not real financial records.
+- **Shared password.** Without sign-in, people type their own name on a decision, and nothing proves it. That suits a test with invented books, not real financial records.
 - **Reminders wait.** Nothing runs between visits, so a reminder that came due is logged at the next one.
 - **Old month ends go.** Temporal deletes a closed month end, with its audit trail, when the retention time is over.
 - **Vercel's free plan** is for [personal or non-commercial use](https://vercel.com/legal/terms). Showing the site to clients needs the paid plan.
