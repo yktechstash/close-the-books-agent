@@ -47,6 +47,9 @@ func Standing(q Question, b Books, state *closing.State, now time.Time) Answer {
 	if state.Month != "" {
 		a.Facts = append(a.Facts, fmt.Sprintf("The month end itself is at %q.", state.Month))
 	}
+	if q.Guessed {
+		a.Notes = append(a.Notes, away)
+	}
 	if q.Person != "" {
 		a.Notes = append(a.Notes, "Open problems do not belong to one person, so this covers everyone.")
 	}
