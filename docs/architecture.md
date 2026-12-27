@@ -11,7 +11,11 @@ flowchart TD
         DM[cmd/demo<br/>writes the web page]
         WK[cmd/worker<br/>runs on Temporal]
         FC[cmd/flows<br/>draws a firm's states]
+        SV[cmd/server<br/>runs the live site]
     end
+    SV --> WB[web<br/>pages, password]
+    WB --> OF[office<br/>starts month ends, passes on decisions]
+    OF --> CL
     WK --> CL[closing<br/>workflow, decisions, audit trail]
     CL --> RC[recon<br/>the state of every record]
     RC --> FL[flows and flow<br/>the firm's states, on looplab/fsm]
@@ -26,7 +30,7 @@ flowchart TD
     CH --> BK[books and money<br/>record types, exact amounts]
 ```
 
-An arrow means "uses". Minor links are left out. The `sample` package, also left out, supplies the invented books to all three commands.
+An arrow means "uses". Minor links are left out. The `sample` package, also left out, supplies the invented books.
 
 ## One check
 
@@ -90,10 +94,9 @@ The workflow lives in [`closing`](../internal/closing/closing.go). Temporal save
 
 ## Not built yet
 
-- **Connections.** `closing` reaches the books through a small `Ledger` interface with two methods, `Load` and `Apply`. Today only the in-memory sample ledger implements it. Stripe, bank file and QuickBooks connections would go behind it.
+- **Connections.** `closing` reaches the books through a small `Ledger` interface with two methods, `Load` and `Apply`. One ledger keeps them in memory, and one in Postgres. Both hold invented books. Stripe, bank file and QuickBooks connections would go behind it.
 - **Large months.** The report and every record travel inside the workflow, and Temporal limits that to about 2 MB. A month with many thousands of records needs them stored outside it.
-- **Storage.** The sample books and the record of applied fixes are lost when the worker stops.
-- **Reminders and sign-in.** Reminders are only logged. The name on a decision is typed in, and nothing proves who typed it.
+- **Reminders and sign-in.** Reminders are only logged. The live site has one shared password. The name on a decision is typed in, and nothing proves who typed it.
 - **Other money.** Only the QuickBooks account that holds Stripe money is checked, and only bank lines that mention Stripe.
 - **AI wording.** Explanations use fixed sentences.
 - **A replay test.** Nothing checks yet that a workflow already running would survive a change to its code.

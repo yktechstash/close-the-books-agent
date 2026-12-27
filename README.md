@@ -4,7 +4,7 @@ Bookkeepers close each month by proving that the books match what really happene
 
 ![The demo page: Fable Print Shop is $674.96 off, with fixes waiting for approval](docs/demo.png)
 
-> **Status:** a working demo on invented books. It does not connect to Stripe, a bank or QuickBooks yet.
+> **Status:** a working demo on invented books, with a live version you can [put on Vercel](docs/deploy.md). It does not connect to Stripe, a bank or QuickBooks yet.
 
 ## How it works
 
