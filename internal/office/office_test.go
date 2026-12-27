@@ -1,6 +1,7 @@
 package office
 
 import (
+	"context"
 	"os"
 	"testing"
 	"time"
@@ -38,6 +39,13 @@ func TestMonthEnd(t *testing.T) {
 	require.Nil(t, state(), "nothing has started")
 
 	set, _ := flows.Default()
+	o.Live = map[string]Read{month.Client: func(context.Context, books.Month) (books.Month, error) {
+		return books.Month{}, Refuse("no statement")
+	}}
+	require.ErrorContains(t, o.Start(ctx, month.Client, set, false), "no statement")
+	require.Nil(t, state(), "nothing starts with books that could not be read")
+	o.Clients[0] = books.Month{Client: month.Client, Start: month.Start, End: month.End}
+	o.Live[month.Client] = func(context.Context, books.Month) (books.Month, error) { return month, nil }
 	for _, over := range []bool{false, true} {
 		require.NoError(t, o.Start(ctx, month.Client, set, over))
 		require.ErrorIs(t, o.Start(ctx, month.Client, set, false), ErrRefused, "it must not wipe someone's work")
@@ -58,5 +66,8 @@ func TestMonthEnd(t *testing.T) {
 		err = o.Decide(ctx, month.Client, approve)
 		require.ErrorIs(t, err, ErrRefused, "the month is over")
 	}
+	o.Live[month.Client] = func(context.Context, books.Month) (books.Month, error) { return month, Refuse("offline") }
+	require.ErrorContains(t, o.Start(ctx, month.Client, set, true), "offline")
+	require.Equal(t, "Closed", state().Month, "what was there is not thrown away")
 	require.ErrorIs(t, o.Start(ctx, "Nobody", set, true), ErrRefused)
 }

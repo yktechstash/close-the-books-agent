@@ -15,6 +15,7 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/books"
+	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 )
 
@@ -28,8 +29,15 @@ type Ledger interface {
 type Office struct {
 	Temporal client.Client
 	Ledger   Ledger
-	Clients  []books.Month // each client's books as they are when a month end starts
+	Clients  []books.Month   // each client's books as they are when a month end starts
+	Live     map[string]Read // for clients whose records are read at that moment instead
 }
+
+// readLimit leaves time in one request to start the month end after the reading.
+const readLimit = 30 * time.Second
+
+// Read fills in the records of a client's month.
+type Read func(ctx context.Context, m books.Month) (books.Month, error)
 
 // ErrRefused means a request broke a rule. Its text says which, for the person who made it.
 var ErrRefused = errors.New("refused")
@@ -58,13 +66,31 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 		return err
 	}
 	id := workflowID(m)
-	if over {
-		err = o.Temporal.TerminateWorkflow(ctx, id, "", "started over")
-	} else if _, err = o.Temporal.DescribeWorkflowExecution(ctx, id, ""); err == nil {
-		return errStarted
+	if read := o.Live[name]; read != nil { // before anything is thrown away, because it can fail
+		if !over {
+			if err := o.unstarted(ctx, id); err != nil {
+				return err
+			}
+		}
+		once, cancel := context.WithTimeout(ctx, readLimit)
+		m, err = read(once, m)
+		cancel()
+		if err != nil {
+			return err
+		}
+		if _, err := check.Run(m); err != nil {
+			return Refuse("these records cannot be checked: " + err.Error())
+		}
 	}
-	if err != nil && !notFound(err) {
-		return err
+	if !over { // reading takes a while, so someone else may have started it meanwhile
+		if err := o.unstarted(ctx, id); err != nil {
+			return err
+		}
+	}
+	if over {
+		if err = o.Temporal.TerminateWorkflow(ctx, id, "", "started over"); err != nil && !notFound(err) {
+			return err
+		}
 	}
 	if err := o.Ledger.Put(ctx, m); err != nil {
 		return err
@@ -75,6 +101,18 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 	}, closing.CloseMonth, closing.Request{Client: m.Client, Flows: set})
 	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
 		return errStarted
+	}
+	return err
+}
+
+// unstarted refuses a month end that has been started before.
+func (o *Office) unstarted(ctx context.Context, id string) error {
+	_, err := o.Temporal.DescribeWorkflowExecution(ctx, id, "")
+	if err == nil {
+		return errStarted
+	}
+	if notFound(err) {
+		return nil
 	}
 	return err
 }
