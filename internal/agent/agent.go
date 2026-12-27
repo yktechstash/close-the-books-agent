@@ -60,7 +60,7 @@ func Follow(ctx workflow.Context, q Request) error {
 				return err
 			}
 		}
-		s.Busy, s.Tried = false, workflow.Now(ctx)
+		s.Busy, s.Tried, s.Unseen = false, workflow.Now(ctx), sight.Unseen
 		if sight.Over {
 			return nil
 		}
