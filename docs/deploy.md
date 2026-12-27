@@ -94,5 +94,6 @@ To test a model, set the same values and run `go run ./cmd/evals`. With `CLOUDFL
 
 - **Shared password.** Without sign-in, people type their own name on a decision, and nothing proves it. That suits a test with invented books, not real financial records.
 - **Reminders wait.** Nothing runs between visits, so a reminder that came due is logged at the next one.
+- **Corner Bakery moves on.** Last month's bakery leaves the list on the 11th. If nobody finished it, its month end stays open in Temporal.
 - **Old month ends go.** Temporal deletes a closed month end, with its audit trail, when the retention time is over.
 - **Vercel's free plan** is for [personal or non-commercial use](https://vercel.com/legal/terms). Showing the site to clients needs the paid plan.

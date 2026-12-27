@@ -13,8 +13,10 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/shop"
 )
 
-// visitLimit is how long one daily visit may take, a little less than Vercel allows.
-const visitLimit = 50 * time.Second
+const (
+	visitLimit = 50 * time.Second // for one daily visit, a little less than Vercel allows
+	letGoTime  = 15 * time.Second // of that, for the worker to stop
+)
 
 // daily adds the pages that Vercel visits once a day: one has the agents look at
 // the books, and one makes test sales. They sit outside the lock, because Vercel
@@ -22,6 +24,10 @@ const visitLimit = 50 * time.Second
 func daily(site http.Handler, open office.Open, get func(string) string) (http.Handler, error) {
 	key, secret := get("STRIPE_SALES_KEY"), get("CRON_SECRET")
 	if key == "" && secret == "" {
+		return site, nil
+	}
+	if len(secret) < 32 && key == "" {
+		log.Print("CRON_SECRET needs at least 32 characters, so the daily visits are off")
 		return site, nil
 	}
 	if len(secret) < 32 {
@@ -53,7 +59,8 @@ func daily(site http.Handler, open office.Open, get func(string) string) (http.H
 			return err
 		}
 		defer letGo()
-		return o.Round(ctx, visitLimit-10*time.Second)
+		end, _ := ctx.Deadline()
+		return o.Round(ctx, time.Until(end)-letGoTime)
 	})
 	if key != "" {
 		s, err := shop.Open(key)

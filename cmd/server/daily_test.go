@@ -47,6 +47,10 @@ func TestDaily(t *testing.T) {
 	h, err = daily(site, away, get)
 	require.NoError(t, err)
 	require.Equal(t, 418, visit(h, "/daily/agent"), "it is off without a secret")
+	all["CRON_SECRET"] = "short"
+	h, err = daily(site, away, get)
+	require.NoError(t, err)
+	require.Equal(t, 418, visit(h, "/daily/agent"), "a short secret must not stop the site")
 	all["STRIPE_SALES_KEY"] = "rk_test_1"
 	_, err = daily(site, away, get)
 	require.ErrorContains(t, err, "CRON_SECRET")
