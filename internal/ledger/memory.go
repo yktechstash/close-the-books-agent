@@ -24,6 +24,7 @@ type Memory struct {
 	mu      sync.Mutex
 	months  map[string]books.Month
 	applied map[string]bool
+	past    []line
 }
 
 // NewMemory returns a ledger that holds the given months, one for each client.
@@ -40,6 +41,19 @@ func (l *Memory) Put(_ context.Context, m books.Month) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.months[m.Client] = m
+	return nil
+}
+
+// Change replaces a client's month with what change makes of it.
+func (l *Memory) Change(_ context.Context, client string, change func(books.Month) books.Month) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	m, ok := l.months[client]
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrNoClient, client)
+	}
+	m.Entries = slices.Clone(m.Entries)
+	l.months[client] = change(m)
 	return nil
 }
 

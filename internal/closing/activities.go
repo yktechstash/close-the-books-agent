@@ -11,6 +11,7 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
+	"github.com/yktechstash/close-the-books-agent/internal/history"
 	"github.com/yktechstash/close-the-books-agent/internal/ledger"
 )
 
@@ -18,6 +19,7 @@ import (
 type Ledger interface {
 	Load(ctx context.Context, client string) (books.Month, error)
 	Apply(ctx context.Context, client, key, exceptionID string) error
+	Remember(ctx context.Context, events []history.Event) error
 }
 
 // Activities do the work that touches the outside world.
@@ -52,6 +54,11 @@ func (a *Activities) ApplyFix(ctx context.Context, client, key, exceptionID stri
 		return temporal.NewNonRetryableApplicationError(err.Error(), booksChanged, err)
 	}
 	return err
+}
+
+// Remember saves what happened, so it outlives the month end.
+func (a *Activities) Remember(ctx context.Context, events []history.Event) error {
+	return a.Ledger.Remember(ctx, events)
 }
 
 // Remind tells the firm that a month end is still waiting. For now it only logs.

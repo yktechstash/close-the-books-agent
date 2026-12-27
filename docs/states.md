@@ -1,6 +1,6 @@
 # Choose your own states
 
-Every record in the reconciliation has a state, and a matched pair counts as one record. A firm's file describes three state machines: `books` for each record compared between Stripe and QuickBooks, `bank` for each payout and deposit, and `month` for the month end. [partner-review.json](../flows/partner-review.json) is a full example. Without a file, the agent uses [default.json](../flows/default.json):
+Every record in the reconciliation has a state, and a matched pair counts as one record. A firm's file describes three state machines: `books` for each record compared between Stripe and QuickBooks, `bank` for each payout and deposit, and `month` for the month end. [partner-review.json](../flows/partner-review.json) is a full example. Without a file, the engine uses [default.json](../flows/default.json):
 
 ```mermaid
 stateDiagram-v2
@@ -41,7 +41,7 @@ go run ./cmd/worker my-firm.json    # run month ends with it
 - Settling a problem without a fix and without a note.
 - A state that nothing leads to, or where work could get stuck.
 - Leaving the month after it has finished, or an automatic move that could repeat forever.
-- A setting the agent does not know, so a spelling mistake cannot pass unnoticed.
+- A setting the engine does not know, so a spelling mistake cannot pass unnoticed.
 
 Some rules apply while the month end runs. Every move is recorded with a name, and the month cannot finish while a problem is open.
 

@@ -28,7 +28,7 @@ func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	r.state.Month = q.Flows.Month.Start
 	if err := workflow.SetQueryHandler(ctx, StateQuery, func() (State, error) {
 		s := r.state
-		s.Busy = r.busy
+		s.Busy, s.Over = r.busy, r.flows.Month.Done(r.state.Month)
 		return s, nil
 	}); err != nil {
 		return State{}, err
@@ -38,7 +38,15 @@ func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	if err != nil {
 		return r.state, err
 	}
+	err = workflow.SetUpdateHandlerWithOptions(ctx, LookUpdate, r.look,
+		workflow.UpdateHandlerOptions{Validator: r.canLook})
+	if err != nil {
+		return r.state, err
+	}
 	if err := r.check(ctx); err != nil {
+		return r.state, err
+	}
+	if err := r.save(ctx); err != nil {
 		return r.state, err
 	}
 	r.busy = false
@@ -53,30 +61,48 @@ func CloseMonth(ctx workflow.Context, q Request) (State, error) {
 	return r.state, err
 }
 
-// wait returns once the month is done, sending reminders until then.
+// wait returns once the month is done, sending reminders until then. With
+// nothing left to decide it stays quiet until the month has passed, because more
+// can still go wrong before that.
 func (r *run) wait(ctx workflow.Context) error {
+	// Month ends from before this rule have to repeat their old steps exactly.
+	old := workflow.GetVersion(ctx, "after-month", workflow.DefaultVersion, 1) == workflow.DefaultVersion
 	done := func() bool { return r.failure != nil || r.flows.Month.Done(r.state.Month) }
+	quiet := func() bool {
+		_, auto := r.automatic()
+		return !old && auto && workflow.Now(ctx).Before(r.state.Report.End)
+	}
 	for {
-		ready, err := workflow.AwaitWithTimeout(ctx, remindEvery, func() bool {
+		was, limit := quiet(), remindEvery
+		if was {
+			limit = r.state.Report.End.Sub(workflow.Now(ctx))
+		}
+		ready, err := workflow.AwaitWithTimeout(ctx, limit, func() bool {
 			_, auto := r.automatic()
-			return !r.busy && (done() || auto)
+			return !r.busy && (done() || (auto && !quiet()) || quiet() != was)
 		})
 		if err != nil || (ready && done()) {
 			return err
 		}
-		if !ready {
+		if !ready && !was {
 			if err := r.remind(ctx); err != nil {
 				return err
 			}
 			continue
 		}
-		move, _ := r.automatic()
+		move, auto := r.automatic()
+		if r.busy || !auto || quiet() {
+			continue
+		}
 		r.busy = true
-		err = r.moveMonth(ctx, agent, move, "")
+		if err = r.moveMonth(ctx, agent, move, ""); err == nil {
+			err = r.save(ctx)
+		}
 		r.busy = false
 		if err != nil {
 			return err
 		}
+		r.wake(ctx)
 	}
 }
 

@@ -60,16 +60,40 @@ One client can use a Stripe sandbox and a QuickBooks test company in Singapore d
 
 A partner then opens `/quickbooks` on the site once to connect the company, and uploads the bank statement. Approved fixes for this client do not change QuickBooks yet.
 
-To have something to check, the site can make two to four invented sales in the Stripe sandbox every morning. Without these settings, the daily visit does nothing:
+To have something to check, the site can make two to four invented sales in the Stripe sandbox every morning. That needs `CRON_SECRET` from below, and one more setting:
 
 | Setting | Value |
 |---|---|
 | `STRIPE_SALES_KEY` | A second restricted test key, which can write payment intents, charges and refunds |
-| `CRON_SECRET` | At least 32 random letters and numbers. Vercel sends it with each visit |
+
+## Let the agent work every day
+
+Vercel visits the site once a day, between 7 and 8 in the morning in Dubai. The agents then look at their books again, bring up new problems, and follow up on old ones. Corner Bakery, an invented client that gets new sales and mistakes every day, has an agent from the start. Other clients get one when a person starts their month end.
+
+| Setting | Value |
+|---|---|
+| `CRON_SECRET` | At least 32 random letters and numbers. Vercel sends it with each visit. Without it, the daily visits are off |
+
+## Answer questions
+
+`/api/ask` answers questions about a client. A small open AI model sorts each question, and code writes the answer from the records. Only the question goes to the model. If the model is away or refuses the token, questions that name a time or a record still work.
+
+Cloudflare runs open models with a [free daily allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/). On its free plan, it refuses more questions that day instead of charging. Add these settings in Vercel, then deploy again:
+
+| Setting | Value |
+|---|---|
+| `CLOUDFLARE_ACCOUNT` | The account ID from Workers AI, under "Use REST API" |
+| `MODEL_KEY` | A Workers AI token from the same page |
+| `MODEL_NAME` | Another model, if you want one. It is `@cf/qwen/qwen3-30b-a3b-fp8` by default |
+
+To use a model on your own computer instead, set `MODEL_URL` to its address, such as `http://127.0.0.1:8080/v1` for llama.cpp. A site on the internet can't reach that address, so this suits a site that runs on the same computer.
+
+To test a model, set the same values and run `go run ./cmd/evals`. With `CLOUDFLARE_ACCOUNT` and `MODEL_KEY` as GitHub secrets, the evals workflow on the Actions tab does it too.
 
 ## Limits
 
 - **Shared password.** Without sign-in, people type their own name on a decision, and nothing proves it. That suits a test with invented books, not real financial records.
 - **Reminders wait.** Nothing runs between visits, so a reminder that came due is logged at the next one.
+- **Corner Bakery moves on.** Last month's bakery leaves the list on the 11th. If nobody finished it, its month end stays open in Temporal.
 - **Old month ends go.** Temporal deletes a closed month end, with its audit trail, when the retention time is over.
 - **Vercel's free plan** is for [personal or non-commercial use](https://vercel.com/legal/terms). Showing the site to clients needs the paid plan.

@@ -1,9 +1,11 @@
 package closing
 
 import (
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/testsuite"
 
@@ -19,6 +21,7 @@ type harness struct {
 	*testsuite.TestWorkflowEnvironment
 	t      *testing.T
 	ledger *ledger.Memory
+	woken  int // how often it told the agent
 }
 
 func newHarness(t *testing.T) *harness {
@@ -26,7 +29,12 @@ func newHarness(t *testing.T) *harness {
 	for _, c := range sample.Firm() {
 		months = append(months, c.Month)
 	}
-	h := &harness{(&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment(), t, ledger.NewMemory(months...)}
+	h := &harness{(&testsuite.WorkflowTestSuite{}).NewTestWorkflowEnvironment(), t, ledger.NewMemory(months...), 0}
+	h.OnSignalExternalWorkflow(mock.Anything, "agent-default-test-workflow-id", "", WakeSignal, nil).
+		Return(func(string, string, string, string, any) error {
+			h.woken++
+			return errors.New("there is no agent, which must not matter")
+		}).Maybe()
 	h.RegisterActivity(&Activities{Ledger: h.ledger})
 	return h
 }
@@ -106,6 +114,7 @@ func TestApprovingAndDismissingFinishesTheMonth(t *testing.T) {
 	require.Zero(t, s.Report.Difference)
 	require.Len(t, s.Settled, 2)
 	require.Len(t, people(s), 8, "every exception needs its own line")
+	require.Equal(t, 3, h.woken, "for each decision and at the end")
 	for _, r := range s.Records {
 		require.NotEqual(t, "Fix applied", r.State, "the next check should have confirmed %s", r.ID)
 	}

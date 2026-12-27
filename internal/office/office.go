@@ -8,21 +8,26 @@ import (
 	"strings"
 	"time"
 
+	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/worker"
 
 	"github.com/yktechstash/close-the-books-agent/flows"
+	"github.com/yktechstash/close-the-books-agent/internal/agent"
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
+	"github.com/yktechstash/close-the-books-agent/internal/history"
 )
 
 // Ledger is where the books live. Put replaces a client's month.
 type Ledger interface {
 	closing.Ledger
 	Put(ctx context.Context, m books.Month) error
+	Change(ctx context.Context, client string, change func(books.Month) books.Month) error
+	Recall(ctx context.Context, client string, from, until time.Time) ([]history.Event, error)
 }
 
 // Office handles the month ends of one firm's clients.
@@ -31,6 +36,8 @@ type Office struct {
 	Ledger   Ledger
 	Clients  []books.Month   // each client's books as they are when a month end starts
 	Live     map[string]Read // for clients whose records are read at that moment instead
+	// Grow adds the records that are new by now to the month of an invented client.
+	Grow map[string]func(m books.Month, now time.Time) books.Month
 	// SaveStatement keeps the bank lines of a client in Live.
 	SaveStatement func(ctx context.Context, m books.Month, by string) error
 }
@@ -56,14 +63,33 @@ func Refuse(reason string) error { return refusal{errors.New(reason)} }
 func (o *Office) Worker() worker.Worker {
 	w := worker.New(o.Temporal, closing.TaskQueue, worker.Options{WorkerStopTimeout: 10 * time.Second})
 	w.RegisterWorkflow(closing.CloseMonth)
-	w.RegisterActivity(&closing.Activities{Ledger: o.Ledger})
+	w.RegisterActivity(&closing.Activities{Ledger: growing{o.Ledger, o}})
+	w.RegisterWorkflow(agent.Follow)
+	w.RegisterActivity(&agent.Activities{Desk: o})
 	return w
 }
 
+// growing adds the new records to a client in Grow before each check, so that a
+// month end never closes without its last days.
+type growing struct {
+	Ledger
+	o *Office
+}
+
+func (g growing) Load(ctx context.Context, name string) (books.Month, error) {
+	if add := g.o.Grow[name]; add != nil {
+		if err := g.Change(ctx, name, func(m books.Month) books.Month { return add(m, time.Now()) }); err != nil {
+			return books.Month{}, err
+		}
+	}
+	return g.Ledger.Load(ctx, name)
+}
+
 // Start puts a client's books back as they were and begins the month end. One
-// that was started before is thrown away only if the caller says over.
-func (o *Office) Start(ctx context.Context, name string, set flows.Set, over bool) error {
-	m, err := o.month(name)
+// that was started before is thrown away only if the caller says over. The
+// history keeps what happened in it, and who started over.
+func (o *Office) Start(ctx context.Context, name string, set flows.Set, over bool, by string) error {
+	m, err := o.Month(name)
 	if err != nil {
 		return err
 	}
@@ -90,7 +116,7 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 		}
 	}
 	if over {
-		if err = o.Temporal.TerminateWorkflow(ctx, id, "", "started over"); err != nil && !notFound(err) {
+		if err := o.discard(ctx, id, m, by); err != nil {
 			return err
 		}
 	}
@@ -103,6 +129,41 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 	}, closing.CloseMonth, closing.Request{Client: m.Client, Flows: set})
 	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
 		return errStarted
+	}
+	return err
+}
+
+// discard ends a month end, if there is one, and says so in the history.
+func (o *Office) discard(ctx context.Context, id string, m books.Month, by string) error {
+	old, err := o.Temporal.DescribeWorkflowExecution(ctx, id, "")
+	if notFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, a := range old.PendingActivities {
+		if name := a.ActivityType.GetName(); name == "ApplyFix" || name == "Remember" { // ending it now would leave a gap in the history
+			return Refuse("this month end is still saving its work, so try again in a moment")
+		}
+	}
+	info := old.WorkflowExecutionInfo
+	run := info.Execution.RunId
+	if err := o.Ledger.Remember(ctx, []history.Event{{ // the ID keeps a second try from adding it twice
+		ID: run + "/over", Client: m.Client, Month: m.Start, At: time.Now(), By: by, Kind: history.StartedOver,
+	}}); err != nil {
+		return err
+	}
+	// Its agent goes too, because what it asked about is gone. A new one starts fresh.
+	if err := o.Temporal.TerminateWorkflow(ctx, closing.AgentID(id), "", "started over"); err != nil && !notFound(err) {
+		return err
+	}
+	err = o.Temporal.TerminateWorkflow(ctx, id, run, "started over")
+	if notFound(err) && info.Status == enums.WORKFLOW_EXECUTION_STATUS_RUNNING {
+		return errStarted // someone else ended it just now, and may have begun again
+	}
+	if notFound(err) {
+		return nil
 	}
 	return err
 }
@@ -122,7 +183,7 @@ func (o *Office) unstarted(ctx context.Context, id string) error {
 // State returns where a month end stands, or nil if it has not been started. It
 // waits for work under way, but not longer than patience.
 func (o *Office) State(ctx context.Context, name string, patience time.Duration) (*closing.State, error) {
-	m, err := o.month(name)
+	m, err := o.Month(name)
 	if err != nil {
 		return nil, err
 	}
@@ -150,30 +211,38 @@ func (o *Office) State(ctx context.Context, name string, patience time.Duration)
 
 // Decide carries out one person's decision.
 func (o *Office) Decide(ctx context.Context, name string, d closing.Decision) error {
-	m, err := o.month(name)
+	m, err := o.Month(name)
 	if err != nil {
 		return err
 	}
-	h, err := o.Temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
-		WorkflowID: workflowID(m), UpdateName: closing.DecideUpdate, Args: []any{d},
-		WaitForStage: client.WorkflowUpdateStageCompleted,
-	})
-	if err == nil {
-		err = h.Get(ctx, nil)
-	}
 	var broken *temporal.ApplicationError
-	switch {
-	case errors.As(err, &broken):
-		return Refuse(broken.Message())
-	case notFound(err):
-		return Refuse("this month end is over or has not started")
+	for end := time.Now().Add(decidePatience); ; time.Sleep(200 * time.Millisecond) {
+		h, err := o.Temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
+			WorkflowID: workflowID(m), UpdateName: closing.DecideUpdate, Args: []any{d},
+			WaitForStage: client.WorkflowUpdateStageCompleted,
+		})
+		if err == nil {
+			err = h.Get(ctx, nil)
+		}
+		switch {
+		case errors.As(err, &broken) && broken.Type() == closing.ErrBusyType && time.Now().Before(end) && ctx.Err() == nil:
+			continue // the agent looks after each decision, and a person should not notice
+		case errors.As(err, &broken):
+			return Refuse(broken.Message())
+		case notFound(err):
+			return Refuse("this month end is over or has not started")
+		}
+		return err
 	}
-	return err
 }
+
+// decidePatience is how long a decision waits for a check that is under way.
+const decidePatience = 15 * time.Second
 
 var errStarted = Refuse("this month end has already been started")
 
-func (o *Office) month(name string) (books.Month, error) {
+// Month returns a client's month, as it is before a month end starts.
+func (o *Office) Month(name string) (books.Month, error) {
 	i := slices.IndexFunc(o.Clients, func(m books.Month) bool { return m.Client == name })
 	if i < 0 {
 		return books.Month{}, Refuse("there is no client with that name")

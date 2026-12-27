@@ -1,11 +1,11 @@
-# Close-the-books agent
+# Multi-way Reconciliation Engine
 
 Checking a month of books against what Stripe and the bank say happened.
 
 ## Language
 
 **Firm**:
-The bookkeeping business that uses the agent.
+The bookkeeping business that uses the engine.
 _Avoid_: Customer, user
 
 **Member**:
@@ -65,3 +65,7 @@ _Avoid_: Resolved, closed
 **Proposed fix**:
 A change to the books that is waiting for approval.
 _Avoid_: Correction
+
+**History**:
+Everything that happened to a **Client**'s books, one line at a time. It is never erased, unlike the audit trail of one month end.
+_Avoid_: Log
