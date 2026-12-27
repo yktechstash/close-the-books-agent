@@ -20,8 +20,11 @@ func TestLook(t *testing.T) {
 
 	fees := cases[0]
 	require.Equal(t, "2 sales entered after fees", fees.Title)
-	require.Len(t, fees.Exceptions, 2)
+	require.Len(t, fees.Parts, 2)
+	require.Equal(t, []string{"ch_12", "ch_12/fee", "qb_ch_12"}, fees.Parts[0].Records)
 	require.Equal(t, "qb_ch_12 shows USD 386.72, which is the sale of USD 398.58 less Stripe's fee of USD 11.86.", fees.Evidence[0])
+
+	require.Equal(t, []string{"bank:po_2"}, cases[len(cases)-1].Parts[0].Records)
 
 	soon := Look(m, r, time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC))
 	for _, c := range soon {
