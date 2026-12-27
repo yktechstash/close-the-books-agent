@@ -14,12 +14,8 @@ import (
 // row is a line of a report, or a section that holds more of them.
 type row struct {
 	Cells  []cell `json:"ColData"`
-	Header struct {
-		Cells []cell `json:"ColData"`
-	} `json:"Header"`
-	Rows struct {
-		Row []row `json:"Row"`
-	} `json:"Rows"`
+	Header struct{ ColData []cell }
+	Rows   struct{ Row []row }
 }
 
 type cell struct {
@@ -34,9 +30,7 @@ type report struct {
 			MetaData []struct{ Name, Value string }
 		}
 	} `json:"Columns"`
-	Rows struct {
-		Row []row `json:"Row"`
-	} `json:"Rows"`
+	Rows struct{ Row []row }
 }
 
 const columns = "tx_date,txn_type,doc_num,memo,split_acc,currency,subt_nat_amount,nat_foreign_amount"
@@ -78,7 +72,7 @@ func (c Company) Entries(ctx context.Context, m books.Month, a Accounts) ([]book
 	var read func(rows []row) error
 	read = func(rows []row) error {
 		for _, w := range rows {
-			if h := w.Header.Cells; len(h) > 0 && h[0].ID != a.Stripe {
+			if h := w.Header.ColData; len(h) > 0 && h[0].ID != a.Stripe {
 				return fmt.Errorf("quickbooks: asked for account %s, but got %q", a.Stripe, h[0].Value)
 			}
 			if err := read(w.Rows.Row); err != nil {
@@ -99,11 +93,7 @@ func (c Company) Entries(ctx context.Context, m books.Month, a Accounts) ([]book
 			if i, ok := at["currency"]; ok && w.Cells[i].Value != m.Currency {
 				return fmt.Errorf("quickbooks: %s is in %q, but the Stripe account is in %s", id, w.Cells[i].Value, m.Currency)
 			}
-			text := strings.ReplaceAll(get(amount), ",", "")
-			if text == "" && amount == "nat_foreign_amount" {
-				text = "0"
-			}
-			n, err := money.Parse(text)
+			n, err := money.Parse(strings.ReplaceAll(get(amount), ",", ""))
 			if err != nil {
 				return fmt.Errorf("quickbooks: %s: %w", id, err)
 			}

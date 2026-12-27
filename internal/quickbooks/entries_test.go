@@ -46,7 +46,7 @@ func TestEntries(t *testing.T) {
 		"2026-12-05|Journal Entry|7|T-1||Stripe fees|SGD|-3.00|-2.14",
 		"2026-12-06|Expense|8||T-1|Sales|SGD|-11.00|-10.00",
 		"2026-12-07|Transfer|9|X|Payout po_1 to DBS|DBS|SGD|-20.00|-18.00",
-		"2026-12-08|Journal Entry|11|||Exchange Gain or Loss|SGD|1.00|",
+		"2026-12-08|Journal Entry|11|||Exchange Gain or Loss|SGD|1.00|0.00",
 		"2026-12-08|Expense|10|||Disputes|SGD|-20.00|-18.00",
 	})
 	require.NoError(t, err)
