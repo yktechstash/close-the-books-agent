@@ -18,11 +18,15 @@ func When(text string, now time.Time) (Period, string) {
 	words := strings.Fields(text)
 	c := calendar{now}
 	for i := range words {
-		s, ok := c.read(words, i)
+		s, ok := c.span(words, i)
+		if _, n := readDate(words, i); !ok && n > 0 {
+			break // a date that does not exist is not guessed at
+		}
 		if !ok {
 			continue
 		}
 		switch b := before(words, i); {
+		case s.ends:
 		case b == "since", b == "after": // but fixes from last month are only of that month
 			s.Until = c.day(1)
 		case b == "until", b == "till":
