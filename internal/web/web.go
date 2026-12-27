@@ -8,10 +8,12 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/yktechstash/close-the-books-agent/flows"
+	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
 	"github.com/yktechstash/close-the-books-agent/internal/signin"
@@ -30,6 +32,9 @@ type status struct {
 	Client  string         `json:"client"`
 	State   *closing.State `json:"state"`
 	Problem string         `json:"problem,omitempty"` // why there is no state to show
+	// For a real client, the month whose bank statement can be uploaded.
+	Month    string `json:"month,omitempty"`
+	Currency string `json:"currency,omitempty"`
 }
 
 // Lock decides who gets in. It wraps the whole site, and may add pages to it.
@@ -45,6 +50,7 @@ func New(open office.Open, lock Lock, more ...func(*http.ServeMux)) http.Handler
 	mux.HandleFunc("GET /api/clients", answer(open, clients))
 	mux.HandleFunc("POST /api/start", answer(open, start))
 	mux.HandleFunc("POST /api/decide", answer(open, decide))
+	mux.HandleFunc("POST /api/statement", answer(open, upload))
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 		who, _ := r.Context().Value(memberKey{}).(signin.Member)
 		reply(w, http.StatusOK, who)
@@ -116,7 +122,26 @@ func signed(ctx context.Context, d closing.Decision) closing.Decision {
 
 func now(ctx context.Context, o *office.Office, name string) (status, error) {
 	state, err := o.State(ctx, name, patience)
-	return status{Client: name, State: state}, err
+	out := status{Client: name, State: state}
+	i := slices.IndexFunc(o.Clients, func(m books.Month) bool { return m.Client == name })
+	if i >= 0 {
+		out.Currency = o.Clients[i].Currency
+		if o.Live[name] != nil {
+			out.Month = o.Clients[i].Start.Format("January 2006")
+		}
+	}
+	return out, err
+}
+
+type uploadRequest struct {
+	Client string `json:"client"`
+	File   string `json:"file"` // the text of a CSV file
+}
+
+func upload(ctx context.Context, o *office.Office, q uploadRequest) (any, error) {
+	who, _ := ctx.Value(memberKey{}).(signin.Member)
+	m, err := o.Upload(ctx, q.Client, q.File, who.Email)
+	return map[string]any{"lines": len(m.Bank), "month": m.Start.Format("January 2006")}, err
 }
 
 // answer turns a function into a handler that reads and writes JSON.
