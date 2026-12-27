@@ -74,6 +74,16 @@ Vercel visits the site once a day, between 7 and 8 in the morning in Dubai. The 
 |---|---|
 | `CRON_SECRET` | At least 32 random letters and numbers. Vercel sends it with each visit. Without it, the daily visits are off |
 
+## Get an email when the agent asks
+
+The agent can email one address when it has new questions, with the client's name, each problem and its amount. [Resend](https://resend.com) has a free plan, and without a domain of your own it only sends to the address you signed up with.
+
+| Setting | Value |
+|---|---|
+| `RESEND_API_KEY` | A Resend key that can only send |
+| `ALERT_EMAIL` | The address you signed up with |
+| `SITE_URL` | Optional: the address of the site, so that the email links to it |
+
 ## Answer questions
 
 `/api/ask` answers questions about a client. A small open AI model sorts each question, and code writes the answer from the records. Only the question goes to the model. If the model is away or refuses the token, questions that name a time or a record still work.

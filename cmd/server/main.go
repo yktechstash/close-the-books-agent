@@ -18,6 +18,7 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/ledger"
+	"github.com/yktechstash/close-the-books-agent/internal/mail"
 	"github.com/yktechstash/close-the-books-agent/internal/model"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
 	"github.com/yktechstash/close-the-books-agent/internal/sample"
@@ -34,7 +35,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	shared := office.Share(func(ctx context.Context) (*office.Office, func(), error) { return open(ctx, one) })
+	alerts, err := mail.Settings(os.Getenv)
+	if err != nil {
+		log.Printf("%v, so the agent sends none", err)
+	}
+	shared := office.Share(func(ctx context.Context) (*office.Office, func(), error) { return open(ctx, one, alerts) })
 	more := []func(*http.ServeMux){web.Ask(shared, model.Settings(os.Getenv))}
 	if one != nil {
 		more = append(more, one.pages().Add)
@@ -84,7 +89,7 @@ func bakeries(now time.Time) []books.Month {
 	return all
 }
 
-func open(ctx context.Context, one *real) (*office.Office, func(), error) {
+func open(ctx context.Context, one *real, alerts *mail.Resend) (*office.Office, func(), error) {
 	saved, err := ledger.OpenPostgres(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return nil, nil, fmt.Errorf("database: %w", err)
@@ -113,6 +118,9 @@ func open(ctx context.Context, one *real) (*office.Office, func(), error) {
 			saved.Close()
 			return nil, nil, err
 		}
+	}
+	if alerts != nil {
+		o.Send, o.Site = alerts.Send, os.Getenv("SITE_URL")
 	}
 	w := o.Worker()
 	letGo := func() {

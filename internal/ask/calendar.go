@@ -88,11 +88,11 @@ func (c calendar) read(words []string, i int) (span, bool) {
 		s.words++
 		return s, ok && last
 	}
-	unit := strings.TrimSuffix(third, "s")
+	unit := singular(third)
 	if n := count(second); last && n > 0 && isUnit(unit) { // counting today
 		return span{Period: Period{From: c.ago(n, unit).AddDate(0, 0, 1), Until: c.day(1)}, words: 3}, true
 	}
-	unit = strings.TrimSuffix(second, "s")
+	unit = singular(second)
 	if n := count(first); n > 0 && isUnit(unit) && third == "ago" {
 		from := c.ago(n, unit)
 		return span{Period: Period{From: from, Until: from.AddDate(0, 0, 1)}, words: 3}, true
@@ -148,4 +148,13 @@ func at(words []string, i int) string {
 func plain(word string) string {
 	word = strings.Trim(strings.ToLower(word), `.,;:?!"'()`)
 	return strings.TrimSuffix(strings.TrimSuffix(word, "'s"), "’s") // yesterday's payments
+}
+
+// singular returns the unit in a word such as days, which people also type as ddays or dayss.
+func singular(word string) string {
+	unit := strings.TrimRight(word, "s")
+	if strings.Trim(unit, "day") == "" && strings.Contains(unit, "ay") {
+		return "day"
+	}
+	return unit
 }
