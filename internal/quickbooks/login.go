@@ -90,7 +90,7 @@ func (a App) ask(ctx context.Context, form url.Values, now time.Time) (Tokens, e
 	}
 	err = json.NewDecoder(io.LimitReader(answer.Body, 1<<20)).Decode(&out)
 	switch {
-	case out.Problem == "invalid_grant":
+	case out.Problem == "invalid_grant" && form.Has("refresh_token"):
 		return Tokens{}, ErrDisconnected
 	case answer.StatusCode != http.StatusOK:
 		return Tokens{}, fmt.Errorf("quickbooks: no tokens: %s %s", answer.Status, out.Problem)
