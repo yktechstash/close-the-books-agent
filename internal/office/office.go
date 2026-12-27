@@ -15,6 +15,7 @@ import (
 	"go.temporal.io/sdk/worker"
 
 	"github.com/yktechstash/close-the-books-agent/flows"
+	"github.com/yktechstash/close-the-books-agent/internal/agent"
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
@@ -60,6 +61,8 @@ func (o *Office) Worker() worker.Worker {
 	w := worker.New(o.Temporal, closing.TaskQueue, worker.Options{WorkerStopTimeout: 10 * time.Second})
 	w.RegisterWorkflow(closing.CloseMonth)
 	w.RegisterActivity(&closing.Activities{Ledger: o.Ledger})
+	w.RegisterWorkflow(agent.Follow)
+	w.RegisterActivity(&agent.Activities{Desk: o})
 	return w
 }
 
