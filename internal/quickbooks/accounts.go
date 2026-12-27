@@ -2,6 +2,7 @@ package quickbooks
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/money"
@@ -14,7 +15,8 @@ type Accounts struct {
 	Fees, Bank, Disputes string
 }
 
-// kind tells what an entry is from the account on its other side.
+// kind tells what an entry is from the account on its other side. That needs an
+// entry of its own for each sale, fee, refund and payout.
 func (a Accounts) kind(other string, amount money.Micros) books.Kind {
 	switch {
 	case other != "" && other == a.Fees:
@@ -29,13 +31,17 @@ func (a Accounts) kind(other string, amount money.Micros) books.Kind {
 	return books.Sale
 }
 
-// reference is a payout's ID when the memo has one, because it does not fit in
-// the document number. Otherwise it is the document number, such as an invoice's.
-func reference(number, memo string) string {
-	for _, word := range strings.Fields(memo) {
+// reference is what else proves that an entry is the same money. For a payout
+// that is its Stripe ID, which only fits in the memo. For the others it is the
+// document number, such as an invoice's.
+func reference(kind books.Kind, number, memo string) string {
+	if kind != books.Payout {
+		return number
+	}
+	for _, word := range strings.FieldsFunc(memo, func(r rune) bool { return r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
 		if strings.HasPrefix(word, "po_") {
 			return word
 		}
 	}
-	return number
+	return "" // any other number would rule out a match by date
 }

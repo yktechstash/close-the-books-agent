@@ -11,3 +11,4 @@ Working choices that have not been confirmed. Any of them can change.
 - The books being checked are the entries in one QuickBooks account that holds Stripe money, so cash sales are not part of the check.
 - Version 1 handles one currency per client, and automatic Stripe payouts only.
 - The sample firm has three clients: one clean, one slightly off and one badly off.
+- In QuickBooks, every sale, fee, refund, dispute and payout has an entry of its own. A payout's memo holds its Stripe ID.
