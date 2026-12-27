@@ -70,7 +70,9 @@ func TestSigningIn(t *testing.T) {
 	require.Equal(t, email, who)
 
 	require.Equal(t, 400, visit("GET", back()).StatusCode, "another browser")
-	require.Equal(t, 400, visit("GET", "/signin/callback?code=1&state=x", kept).StatusCode, "another sign-in")
+	out = visit("GET", "/signin/callback?code=1&state=x", kept)
+	require.Equal(t, 400, out.StatusCode, "another sign-in")
+	require.Empty(t, out.Cookies(), "the sign-in under way goes on")
 	require.Equal(t, 400, visit("GET", "/signin/callback?code=1&state="+State(""), &http.Cookie{Name: secretCookie}).StatusCode)
 	require.Equal(t, 403, visit("GET", back()+"&error=access_denied", kept).StatusCode, "cancelled")
 	broken = true
