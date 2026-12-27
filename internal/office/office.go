@@ -25,6 +25,7 @@ import (
 type Ledger interface {
 	closing.Ledger
 	Put(ctx context.Context, m books.Month) error
+	Recall(ctx context.Context, client string, from, until time.Time) ([]history.Event, error)
 }
 
 // Office handles the month ends of one firm's clients.
@@ -66,7 +67,7 @@ func (o *Office) Worker() worker.Worker {
 // that was started before is thrown away only if the caller says over. The
 // history keeps what happened in it, and who started over.
 func (o *Office) Start(ctx context.Context, name string, set flows.Set, over bool, by string) error {
-	m, err := o.month(name)
+	m, err := o.Month(name)
 	if err != nil {
 		return err
 	}
@@ -156,7 +157,7 @@ func (o *Office) unstarted(ctx context.Context, id string) error {
 // State returns where a month end stands, or nil if it has not been started. It
 // waits for work under way, but not longer than patience.
 func (o *Office) State(ctx context.Context, name string, patience time.Duration) (*closing.State, error) {
-	m, err := o.month(name)
+	m, err := o.Month(name)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +185,7 @@ func (o *Office) State(ctx context.Context, name string, patience time.Duration)
 
 // Decide carries out one person's decision.
 func (o *Office) Decide(ctx context.Context, name string, d closing.Decision) error {
-	m, err := o.month(name)
+	m, err := o.Month(name)
 	if err != nil {
 		return err
 	}
@@ -207,7 +208,8 @@ func (o *Office) Decide(ctx context.Context, name string, d closing.Decision) er
 
 var errStarted = Refuse("this month end has already been started")
 
-func (o *Office) month(name string) (books.Month, error) {
+// Month returns a client's month, as it is before a month end starts.
+func (o *Office) Month(name string) (books.Month, error) {
 	i := slices.IndexFunc(o.Clients, func(m books.Month) bool { return m.Client == name })
 	if i < 0 {
 		return books.Month{}, Refuse("there is no client with that name")

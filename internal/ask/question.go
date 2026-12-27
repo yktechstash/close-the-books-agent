@@ -2,8 +2,8 @@ package ask
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"slices"
 	"strconv"
@@ -25,6 +25,7 @@ type Question struct {
 	Person string `json:"person"` // only what this person did
 	Find   string `json:"-"`      // only what mentions this record or amount
 	Period `json:"-"`
+	Open   bool `json:"-"` // it asks what is open, but on days in the past
 	// Guessed says that the model was away, so that code sorted the question.
 	Guessed bool `json:"-"`
 }
@@ -103,6 +104,8 @@ func record(words []string) string {
 	return ""
 }
 
+var open = regexp.MustCompile(`(?i)\b(open|still|waiting|pending|now)\b`)
+
 var not = regexp.MustCompile(`(?i)\b(not|never|\w+n['’]?t)\b`)
 
 // parts are the words that ask for one part of what happened.
@@ -137,8 +140,12 @@ func Understand(ctx context.Context, m Model, text string, now time.Time) (Quest
 	var q Question
 	err = m.Fill(ctx, rules, strings.TrimSpace(text), form, &q)
 	find := record(strings.Fields(rest))
-	if errors.Is(err, model.ErrAway) && (when.Said || find != "" || part(rest) != Everything) {
+	if err != nil && (when.Said || find != "" || part(rest) != Everything) {
+		log.Printf("sorting a question without the model: %v", err)
 		q.About, q.Guessed, err = Past, true, nil // these words nearly always ask about the past
+		if !when.Said && open.MatchString(text) {
+			q.About = Now
+		}
 	}
 	if err != nil {
 		return Question{}, err
@@ -149,7 +156,7 @@ func Understand(ctx context.Context, m Model, text string, now time.Time) (Quest
 	}
 	q.Period = when
 	if q.About == Now && q.Said {
-		q.About = Past // now has no dates
+		q.About, q.Open = Past, true // now has no dates
 	}
 	q.Only = part(rest)
 	q.Find = find

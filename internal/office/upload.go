@@ -11,7 +11,7 @@ import (
 // Upload keeps a bank statement for the next time the client's month end starts,
 // and returns the month with the lines that fall in it. It replaces an earlier one.
 func (o *Office) Upload(ctx context.Context, name, file, by string) (books.Month, error) {
-	m, err := o.month(name)
+	m, err := o.Month(name)
 	if err != nil {
 		return m, err
 	}
