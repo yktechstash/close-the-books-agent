@@ -31,6 +31,8 @@ type Office struct {
 	Ledger   Ledger
 	Clients  []books.Month   // each client's books as they are when a month end starts
 	Live     map[string]Read // for clients whose records are read at that moment instead
+	// SaveStatement keeps the bank lines of a client in Live.
+	SaveStatement func(ctx context.Context, m books.Month, by string) error
 }
 
 // readLimit leaves time in one request to start the month end after the reading.
