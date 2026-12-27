@@ -30,8 +30,8 @@ func TestTheAgentSeesNewRecords(t *testing.T) {
 	t.Cleanup(w.Stop)
 	visit := func() int {
 		began := time.Now()
-		require.NoError(t, o.WakeAll(ctx))
-		s, err := o.Agent(ctx, month.Client, began, 30*time.Second)
+		require.NoError(t, o.Round(ctx, 30*time.Second))
+		s, err := o.Agent(ctx, month.Client, began, 0)
 		require.NoError(t, err)
 		require.False(t, s.Busy)
 		return len(s.Asked)

@@ -17,6 +17,7 @@ const remembers = 50 // settled questions
 type State struct {
 	Busy   bool       `json:"busy"` // looking at the books right now
 	Looked time.Time  `json:"looked"`
+	Tried  time.Time  `json:"tried"` // later than Looked if it could not see the books
 	Looks  int        `json:"looks"`
 	Asked  []Question `json:"asked"`
 	Early  int        `json:"early"` // problems too recent to bring up

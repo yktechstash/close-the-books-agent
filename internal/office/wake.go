@@ -27,13 +27,34 @@ func (o *Office) Wake(ctx context.Context, name string) error {
 	return err
 }
 
-// WakeAll wakes every agent for its daily look. Clients in Grow get an agent if
+// WakeAll wakes every agent for its daily look, and returns their clients. Clients in Grow get an agent if
 // they have none. The others get one when a person starts their month end.
-func (o *Office) WakeAll(ctx context.Context) error {
+func (o *Office) WakeAll(ctx context.Context) (awake []string, err error) {
 	var all []error
 	for _, m := range o.Clients {
-		if err := o.wakeDaily(ctx, m); err != nil {
+		switch err := o.wakeDaily(ctx, m); {
+		case err == nil:
+			awake = append(awake, m.Client)
+		case !notFound(err): // otherwise it has no agent, or its agent is done
 			all = append(all, fmt.Errorf("%s: %w", m.Client, err))
+		}
+	}
+	return awake, errors.Join(all...)
+}
+
+// Round wakes every agent and waits until all of them have looked, because their
+// work stops when the visit ends. What is left goes on at the next one.
+func (o *Office) Round(ctx context.Context, patience time.Duration) error {
+	began := time.Now()
+	awake, err := o.WakeAll(ctx)
+	all := []error{err}
+	for _, name := range awake {
+		s, err := o.Agent(ctx, name, began, max(0, patience-time.Since(began)))
+		if err == nil && s != nil && s.Busy {
+			err = errors.New("the agent is still looking")
+		}
+		if err != nil {
+			all = append(all, fmt.Errorf("%s: %w", name, err))
 		}
 	}
 	return errors.Join(all...)
@@ -49,15 +70,11 @@ func (o *Office) wakeDaily(ctx context.Context, m books.Month) error {
 			return err
 		}
 	}
-	err := o.Temporal.SignalWorkflow(ctx, closing.AgentID(workflowID(m)), "", closing.WakeSignal, nil)
-	if notFound(err) {
-		return nil // it has no agent, or its agent is done
-	}
-	return err
+	return o.Temporal.SignalWorkflow(ctx, closing.AgentID(workflowID(m)), "", closing.WakeSignal, nil)
 }
 
 // Agent returns what the agent of a client knows, or nil if there is none. It
-// waits until the agent has looked since a moment, but not longer than patience.
+// waits until the agent has tried to look since a moment, but not longer than patience.
 func (o *Office) Agent(ctx context.Context, name string, since time.Time, patience time.Duration) (*agent.State, error) {
 	m, err := o.Month(name)
 	if err != nil {
@@ -78,7 +95,7 @@ func (o *Office) Agent(ctx context.Context, name string, since time.Time, patien
 			continue
 		}
 		var s agent.State
-		if err := answer.Get(&s); err != nil || late || (!s.Busy && !s.Looked.Before(since)) {
+		if err := answer.Get(&s); err != nil || late || (!s.Busy && !s.Tried.Before(since)) {
 			return &s, err
 		}
 	}
