@@ -35,8 +35,8 @@ type status struct {
 // Lock decides who gets in. It wraps the whole site, and may add pages to it.
 type Lock func(mux *http.ServeMux) http.Handler
 
-// New returns the site behind a lock.
-func New(open office.Open, lock Lock) http.Handler {
+// New returns the site behind a lock. More adds pages that also need the lock.
+func New(open office.Open, lock Lock, more ...func(*http.ServeMux)) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -49,6 +49,9 @@ func New(open office.Open, lock Lock) http.Handler {
 		who, _ := r.Context().Value(memberKey{}).(signin.Member)
 		reply(w, http.StatusOK, who)
 	})
+	for _, add := range more {
+		add(mux)
+	}
 	// A browser sends the password or cookie by itself, so other sites must not be able to post here.
 	return http.NewCrossOriginProtection().Handler(lock(mux))
 }
