@@ -1,17 +1,22 @@
 package statement
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/money"
 )
+
+// settled are the words banks use for money that has moved.
+var settled = []string{"", "completed", "posted", "settled", "cleared", "booked"}
 
 // row is one line of the file, before its date is understood.
 type row struct {
@@ -22,7 +27,14 @@ type row struct {
 // Read reads a CSV file. It refuses a file that it does not fully understand,
 // because a line that is skipped or guessed at would look like a mistake in the books.
 func Read(file io.Reader, currency string) ([]books.BankLine, error) {
-	c := csv.NewReader(file)
+	if !money.Micros(0).Postable(currency) {
+		return nil, fmt.Errorf("statements in %s are not supported yet", currency)
+	}
+	text := bufio.NewReader(file)
+	if mark, _ := text.Peek(3); string(mark) == "\ufeff" { // Excel starts its files with one
+		_, _ = text.Discard(3)
+	}
+	c := csv.NewReader(text)
 	c.FieldsPerRecord = -1 // banks put notes above the table
 	var head []string
 	var rows []row
@@ -36,7 +48,7 @@ func Read(file io.Reader, currency string) ([]books.BankLine, error) {
 			return nil, fmt.Errorf("this is not a CSV file: %w", err)
 		}
 		for i := range cells {
-			cells[i] = strings.TrimSpace(strings.TrimPrefix(cells[i], "\ufeff"))
+			cells[i] = strings.TrimSpace(cells[i])
 		}
 		line, _ := c.FieldPos(0)
 		switch {
@@ -51,6 +63,12 @@ func Read(file io.Reader, currency string) ([]books.BankLine, error) {
 			r := row{text: strings.Join(all(head, cells, texts), " ")}
 			if r.amount, err = moved(head, cells, currency); err != nil {
 				return nil, fmt.Errorf("line %d: %w", line, err)
+			}
+			if c := first(head, cells, []string{"currency"}); c != "" && !strings.EqualFold(c, currency) {
+				return nil, fmt.Errorf("line %d is in %s, but the books are in %s", line, c, currency)
+			}
+			if s := first(head, cells, []string{"status", "state"}); !slices.Contains(settled, strings.ToLower(s)) {
+				return nil, fmt.Errorf("line %d is marked %q, so it may not have moved any money", line, s)
 			}
 			rows = append(rows, r)
 			written = append(written, date{line, first(head, cells, dates)})
