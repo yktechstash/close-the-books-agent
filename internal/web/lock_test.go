@@ -39,7 +39,7 @@ func TestOnlyMembersGetIn(t *testing.T) {
 		"signed-out post": {"", "POST", "/api/decide", "same-origin", 401, "signed out"},
 		"signing in":      {"", "GET", "/signin", "", 303, "accounts.google.com"},
 		"not invited":     {"eve@gmail.com", "GET", "/api/me", "", 401, "signed out"},
-		"member":          {"ada@gmail.com", "GET", "/", "", 200, "<h1>Close the books</h1>"},
+		"member":          {"ada@gmail.com", "GET", "/", "", 200, "<h1>Multi-way Reconciliation Engine</h1>"},
 		"who":             {"ada@gmail.com", "GET", "/api/me", "", 200, `{"email":"ada@gmail.com","role":"preparer"}`},
 		"another website": {"ada@gmail.com", "POST", "/api/start", "cross-site", 403, ""},
 		"wiping":          {"ada@gmail.com", "POST", "/api/start", "same-origin", 422, "needs a partner"},

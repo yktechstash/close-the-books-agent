@@ -28,7 +28,7 @@ func Password(password string) (Lock, error) {
 			_, given, _ := r.BasicAuth()
 			got := sha256.Sum256([]byte(given))
 			if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
-				w.Header().Set("WWW-Authenticate", `Basic realm="Close the books", charset="UTF-8"`)
+				w.Header().Set("WWW-Authenticate", `Basic realm="Multi-way Reconciliation Engine", charset="UTF-8"`)
 				http.Error(w, "This site needs a password.", http.StatusUnauthorized)
 				return
 			}

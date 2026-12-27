@@ -29,7 +29,7 @@ func TestTheSiteIsLocked(t *testing.T) {
 	}{
 		"no password":     {"GET", "/", "", "", "", 401, "needs a password"},
 		"wrong password":  {"POST", "/api/decide", "{}", "a long passwore", "", 401, ""},
-		"page":            {"GET", "/", "", password, "", 200, "<h1>Close the books</h1>"},
+		"page":            {"GET", "/", "", password, "", 200, "<h1>Multi-way Reconciliation Engine</h1>"},
 		"another website": {"POST", "/api/start", "{}", password, "cross-site", 403, ""},
 		"unknown steps":   {"POST", "/api/start", `{"steps":"../secret"}`, password, "same-origin", 422, "no steps called"},
 		"unknown client":  {"POST", "/api/start", `{"client":"x","steps":"default"}`, password, "same-origin", 422, "no client"},
