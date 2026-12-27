@@ -60,12 +60,19 @@ One client can use a Stripe sandbox and a QuickBooks test company in Singapore d
 
 A partner then opens `/quickbooks` on the site once to connect the company, and uploads the bank statement. Approved fixes for this client do not change QuickBooks yet.
 
-To have something to check, the site can make two to four invented sales in the Stripe sandbox every morning. Without these settings, the daily visit does nothing:
+To have something to check, the site can make two to four invented sales in the Stripe sandbox every morning. That needs `CRON_SECRET` from below, and one more setting:
 
 | Setting | Value |
 |---|---|
 | `STRIPE_SALES_KEY` | A second restricted test key, which can write payment intents, charges and refunds |
-| `CRON_SECRET` | At least 32 random letters and numbers. Vercel sends it with each visit |
+
+## Let the agent work every day
+
+Vercel visits the site once a day, between 7 and 8 in the morning in Dubai. The agents then look at their books again, bring up new problems, and follow up on old ones. Corner Bakery, an invented client that gets new sales and mistakes every day, has an agent from the start. Other clients get one when a person starts their month end.
+
+| Setting | Value |
+|---|---|
+| `CRON_SECRET` | At least 32 random letters and numbers. Vercel sends it with each visit. Without it, the daily visits are off |
 
 ## Answer questions
 
