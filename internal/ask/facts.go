@@ -9,6 +9,7 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/history"
+	"github.com/yktechstash/close-the-books-agent/internal/money"
 )
 
 // More kinds of lines, which are worked out here and never stored.
@@ -126,27 +127,28 @@ func difference(earlier, here []history.Event, currency string) (out []string) {
 			months = append(months, m)
 		}
 	}
-	off := func(e history.Event) string {
-		way := "off"
-		if e.Difference > 0 {
-			way = "too high"
-		} else if e.Difference < 0 {
-			way = "too low"
-		}
-		return fmt.Sprintf("%s %s %s", currency, e.Difference.Abs(), way)
-	}
 	for _, m := range months {
 		if len(checks[m]) == 0 {
 			continue // started over, and not checked since
 		}
 		first, last := checks[m][0], checks[m][len(checks[m])-1]
-		says := "went from " + off(first) + " to " + off(last)
+		says := "went from " + off(first.Difference, currency) + " to " + off(last.Difference, currency)
 		if first.Difference == last.Difference {
-			says = "are " + off(last)
+			says = "are " + off(last.Difference, currency)
 		}
 		out = append(out, fmt.Sprintf("The books for %s %s, with %d still to decide.", last.Month.Format("January 2006"), says, last.Open))
 	}
 	return out
+}
+
+func off(by money.Micros, currency string) string {
+	way := "off"
+	if by > 0 {
+		way = "too high"
+	} else if by < 0 {
+		way = "too low"
+	}
+	return fmt.Sprintf("%s %s %s", currency, by.Abs(), way)
 }
 
 // mentions says whether a line is about a record or an amount.
