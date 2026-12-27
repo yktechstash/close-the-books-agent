@@ -52,7 +52,7 @@ func sales(day time.Time) []sale {
 
 // Trade makes the day's sales. Every fifth day of the month, a customer also gets
 // part of the first one back. Stripe makes each of them once, however often this
-// runs on the same day.
+// runs on the same day. Never pass an earlier day: Stripe forgets after a day or so.
 func (s *Shop) Trade(ctx context.Context, day time.Time) error {
 	for i, one := range sales(day) {
 		var made struct {
