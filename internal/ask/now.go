@@ -44,7 +44,13 @@ func Standing(q Question, b Books, state *closing.State, now time.Time) Answer {
 	default:
 		a.Facts = append(a.Facts, fmt.Sprintf("%d problems%s are waiting for a decision.", n, about))
 	}
-	for _, e := range slices.Backward(b.Past) {
+	if state.Month != "" {
+		a.Facts = append(a.Facts, fmt.Sprintf("The month end itself is at %q.", state.Month))
+	}
+	if q.Person != "" {
+		a.Notes = append(a.Notes, "Open problems do not belong to one person, so this covers everyone.")
+	}
+	for _, e := range slices.Backward(settle(b.Past)) {
 		if e.Kind == history.Checked && e.Month.Equal(state.Report.Start) {
 			a.Notes = append(a.Notes, "The last check was on "+e.At.In(now.Location()).Format("2 January 2006 at 15:04")+".")
 			break

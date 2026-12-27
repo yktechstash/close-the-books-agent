@@ -32,10 +32,12 @@ func TestStanding(t *testing.T) {
 	require.Equal(t, []string{"1 problem about re_1 is waiting for a decision."}, Standing(Question{Find: "re_1"}, b, &s, now).Facts)
 	require.Equal(t, []string{"Nothing about 1040 is waiting for a decision."}, Standing(Question{Find: "1040"}, b, &s, now).Facts)
 
-	s.Open, s.Busy = nil, true
-	a = Standing(Question{}, b, &s, now)
+	s.Open, s.Busy, s.Month = nil, true, "Waiting for sign-off"
+	a = Standing(Question{Person: "Priya"}, b, &s, now)
+	require.Contains(t, a.Facts, `The month end itself is at "Waiting for sign-off".`)
+	require.Contains(t, a.Notes[0], "everyone")
 	require.Contains(t, a.Facts, "Nothing is waiting for a decision.")
-	require.Contains(t, a.Notes[1], "being checked")
+	require.Contains(t, a.Notes[2], "being checked")
 }
 
 func TestRefusal(t *testing.T) {
