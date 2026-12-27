@@ -28,11 +28,20 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	one, err := setting(os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	var more []func(*http.ServeMux)
+	if one != nil {
+		more = append(more, one.pages().Add)
+	}
+	site := web.New(office.Share(func(ctx context.Context) (*office.Office, func(), error) { return open(ctx, one) }), lock, more...)
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "3000"
 	}
-	s := &http.Server{Addr: ":" + port, Handler: web.New(office.Share(open), lock), ReadHeaderTimeout: 10 * time.Second}
+	s := &http.Server{Addr: ":" + port, Handler: site, ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(s.ListenAndServe())
 }
 
@@ -58,7 +67,7 @@ func lock() (web.Lock, error) {
 	return web.SignIn(signin.Doors{Google: google, Sessions: sessions, Members: members}), nil
 }
 
-func open(ctx context.Context) (*office.Office, func(), error) {
+func open(ctx context.Context, one *real) (*office.Office, func(), error) {
 	saved, err := ledger.OpenPostgres(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return nil, nil, fmt.Errorf("database: %w", err)
@@ -76,6 +85,13 @@ func open(ctx context.Context) (*office.Office, func(), error) {
 	o := &office.Office{Temporal: temporal, Ledger: saved}
 	for _, c := range sample.Firm() {
 		o.Clients = append(o.Clients, c.Month)
+	}
+	if one != nil {
+		if err := one.join(o, saved); err != nil {
+			temporal.Close()
+			saved.Close()
+			return nil, nil, err
+		}
 	}
 	w := o.Worker()
 	letGo := func() {
