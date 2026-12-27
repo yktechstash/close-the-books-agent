@@ -65,5 +65,5 @@ func TestTell(t *testing.T) {
 	old := []history.Event{{Kind: history.Found, Exception: "missing:po_2", At: now.AddDate(0, -2, 0)}, on(26, history.Event{Kind: history.MonthMoved, By: "Dana"})}
 	require.Len(t, Tell(Question{Only: Everything, Find: "po_2", Period: usual}, Books{Past: old}, now).Lines, 1, "a record's whole story")
 	require.Equal(t, []string{"The month end moved on once."}, Tell(Question{Only: Decisions, Person: "Dana", Period: usual}, Books{Past: old}, now).Facts)
-	require.Contains(t, Tell(Question{Guessed: true, Period: when}, b, now).Notes[1], "away")
+	require.Contains(t, Tell(Question{Guessed: true, Period: when}, b, now).Notes[0], "away")
 }

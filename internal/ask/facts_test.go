@@ -12,18 +12,32 @@ import (
 )
 
 func TestFacts(t *testing.T) {
-	at := func(hour int, kind history.Kind, id string) history.Event {
-		return history.Event{At: time.Date(2026, 12, 14, hour, 0, 0, 0, time.UTC), Kind: kind, Exception: id}
+	at := func(hour int, kind history.Kind, id string, records ...string) history.Event {
+		e := history.Event{At: time.Date(2026, 12, 14, hour, 0, 0, 0, time.UTC), Kind: kind, Exception: id}
+		for _, r := range records {
+			e.Expected = append(e.Expected, books.Entry{ID: r})
+		}
+		return e
 	}
-	require.Equal(t, []string{
-		"2 problems were found.", "1 problem went away.", "People made 2 decisions about problems.", "The month end was started over once.",
-	}, facts(settle([]history.Event{
-		at(1, history.Found, "a@1"), at(1, history.Found, "b@1"),
-		at(2, history.Gone, "a@1"), at(2, history.Found, "a@2"), // its amount changed
-		at(3, history.StartedOver, ""), at(4, history.Found, "a@2"), at(4, history.Found, "b@1"),
-		at(5, history.Decided, "a@2"), at(5, history.Decided, "a@2"), at(5, history.Gone, "a@2"),
-	})))
-	require.Empty(t, facts(nil))
+	found, gone, checked, over := history.Found, history.Gone, history.Checked, history.StartedOver
+	for name, c := range map[string]struct {
+		past []history.Event
+		want []string
+	}{
+		"nothing": {nil, nil},
+		"fixed":   {[]history.Event{at(1, found, "a@1"), at(1, found, "b@1"), at(2, gone, "a@1")}, []string{"2 problems were found.", "1 problem went away."}},
+		"a new amount": {[]history.Event{at(1, found, "a@1"), at(2, gone, "a@1"), at(2, found, "a@2")},
+			[]string{"1 problem was found.", "1 problem changed, and is still there."}},
+		"another type": {[]history.Event{at(1, found, "missing:x@1", "x"), at(2, gone, "missing:x@1", "x"), at(2, found, "after_fees:y@1", "y", "x")},
+			[]string{"1 problem was found.", "1 problem changed, and is still there."}},
+		"back again": {[]history.Event{at(1, found, "a@1"), at(2, gone, "a@1"), at(3, found, "a@1")},
+			[]string{"1 problem was found.", "1 problem came back.", "1 problem went away."}},
+		"started over": {[]history.Event{at(1, found, "a@1"), at(1, found, "b@1"), at(2, over, ""), at(3, checked, ""), at(3, found, "a@1")},
+			[]string{"2 problems were found.", "1 problem went away.", "The month end was started over once."}},
+		"decided twice": {[]history.Event{at(1, history.Decided, "a@1"), at(2, history.Decided, "a@1")}, []string{"People made 2 decisions about problems."}},
+	} {
+		require.Equal(t, c.want, facts(settle(c.past)), name)
+	}
 }
 
 func TestDifference(t *testing.T) {
@@ -39,7 +53,7 @@ func TestDifference(t *testing.T) {
 	for want, c := range map[string][2]events{
 		"went from USD 15.00 too low to USD 15.00 too high, with 1 still to decide.": {{right, low}, {high}},
 		"went from USD 15.00 too high to USD 0.00 off, with 0 still to decide.":      {nil, {high, low, right}},
-		"are USD 15.00 too low, the same as before, with 2 still to decide.":         {{low}, {right, low}},
+		"are USD 15.00 too low, with 2 still to decide.":                             {{low}, {right, low}},
 		"went from USD 15.00 too low to USD 15.00 too high, with 1 still to decide":  {{right}, {over, low, high}},
 	} {
 		got := difference(c[0], c[1], "USD")
