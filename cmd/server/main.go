@@ -16,6 +16,7 @@ import (
 
 	"go.temporal.io/sdk/client"
 
+	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/ledger"
 	"github.com/yktechstash/close-the-books-agent/internal/model"
 	"github.com/yktechstash/close-the-books-agent/internal/office"
@@ -72,6 +73,17 @@ func lock() (web.Lock, error) {
 	return web.SignIn(signin.Doors{Google: google, Sessions: sessions, Members: members}), nil
 }
 
+// bakeries returns the invented client that gets new records every day. Last
+// month's stays for ten days, so that people can finish it.
+func bakeries(now time.Time) []books.Month {
+	all := []books.Month{sample.Bakery(now)}
+	if now.Day() <= 10 {
+		last := sample.Bakery(now.AddDate(0, 0, -now.Day()))
+		all = append([]books.Month{sample.Bake(last, now)}, all...)
+	}
+	return all
+}
+
 func open(ctx context.Context, one *real) (*office.Office, func(), error) {
 	saved, err := ledger.OpenPostgres(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
@@ -90,6 +102,10 @@ func open(ctx context.Context, one *real) (*office.Office, func(), error) {
 	o := &office.Office{Temporal: temporal, Ledger: saved}
 	for _, c := range sample.Firm() {
 		o.Clients = append(o.Clients, c.Month)
+	}
+	o.Grow = map[string]func(books.Month, time.Time) books.Month{}
+	for _, m := range bakeries(time.Now().UTC()) {
+		o.Clients, o.Grow[m.Client] = append(o.Clients, m), sample.Bake
 	}
 	if one != nil {
 		if err := one.join(o, saved); err != nil {
