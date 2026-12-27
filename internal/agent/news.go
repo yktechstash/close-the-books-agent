@@ -80,9 +80,15 @@ func (s *State) take(now Sight, at time.Time) News {
 		q := Question{Case: c, At: at}
 		s.Asked, n.Asked = append(s.Asked, q), append(n.Asked, q)
 	}
-	for _, q := range s.Asked {
-		if q.Settled.IsZero() {
-			n.Waiting++
+	for i, q := range s.Asked {
+		if !q.Settled.IsZero() {
+			continue
+		}
+		n.Waiting++
+		for _, c := range now.Cases { // what is left of a question reads as it is now
+			if slices.EqualFunc(q.Parts, c.Parts, func(a, b investigate.Part) bool { return a.ID == b.ID }) {
+				s.Asked[i].Case = c
+			}
 		}
 	}
 	return n
