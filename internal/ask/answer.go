@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/yktechstash/close-the-books-agent/internal/history"
 )
@@ -38,6 +39,10 @@ func Tell(q Question, b Books, now time.Time) Answer {
 		q.From = time.Time{} // the whole story of a record
 	}
 	past := settle(b.Past)
+	checks := q.Person != "" && (q.Only == New || q.Only == Solved) // which only checks can do
+	if checks {
+		q.Only = Decisions
+	}
 	at := func(when time.Time) int {
 		i := slices.IndexFunc(past, func(e history.Event) bool { return !e.At.Before(when) })
 		if i < 0 {
@@ -49,9 +54,12 @@ func Tell(q Question, b Books, now time.Time) Answer {
 	a := Answer{Title: b.Client + ", " + title(q.Period, past, now), Notes: notes(q, past, now)}
 	for _, e := range past[since:until] {
 		moved := q.Only == Decisions && e.Kind == history.MonthMoved && e.By != "agent" // a person moved it
-		if (moved || slices.Contains(kinds[q.Only], e.Kind)) && mentions(e, q.Find) && strings.Contains(strings.ToLower(e.By), strings.ToLower(q.Person)) {
+		if (moved || slices.Contains(kinds[q.Only], e.Kind)) && mentions(e, q.Find) && by(e, q.Person) {
 			a.Lines = append(a.Lines, e)
 		}
+	}
+	if checks {
+		a.Notes = append(a.Notes, "Checks find problems and see when they are gone. People decide what to do, so this covers decisions by "+q.Person+".")
 	}
 	a.Facts = facts(a.Lines)
 	if len(a.Facts) == 0 {
@@ -64,6 +72,16 @@ func Tell(q Question, b Books, now time.Time) Answer {
 		a.Notes = append(a.Notes, "Starting over puts the books back as they were, so earlier fixes had to be approved again.")
 	}
 	return a
+}
+
+// by says whether a person did it. A name can be part of an email address.
+func by(e history.Event, person string) bool {
+	words := func(s string) []string {
+		s, _, _ = strings.Cut(strings.ToLower(s), "@")
+		return strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) })
+	}
+	in := words(e.By)
+	return !slices.ContainsFunc(words(person), func(w string) bool { return !slices.Contains(in, w) })
 }
 
 func notes(q Question, past []history.Event, now time.Time) (out []string) {

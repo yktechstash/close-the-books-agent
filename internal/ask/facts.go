@@ -8,6 +8,7 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/history"
+	"github.com/yktechstash/close-the-books-agent/internal/money"
 )
 
 // More kinds of lines, which are worked out here and never stored.
@@ -40,7 +41,10 @@ func settle(past []history.Event) (out []history.Event) {
 				over[month] = strings.TrimSuffix(line.ID, "over")
 			case history.Checked:
 				old, is := over[month]
-				if is && (old == "" || !strings.HasPrefix(line.ID, old)) { // a last check by the old month end does not count
+				if is && old != "" && strings.HasPrefix(line.ID, old) {
+					continue // a last check by the old month end does not count
+				}
+				if is {
 					fresh = true
 					delete(over, month)
 				}
@@ -143,28 +147,29 @@ func difference(earlier, here []history.Event, currency string, in *time.Locatio
 			months = append(months, m)
 		}
 	}
-	off := func(e history.Event) string {
-		way := "off"
-		if e.Difference > 0 {
-			way = "too high"
-		} else if e.Difference < 0 {
-			way = "too low"
-		}
-		return fmt.Sprintf("%s %s %s", currency, e.Difference.Abs(), way)
-	}
 	for _, m := range months {
 		if len(checks[m]) == 0 {
 			continue // started over, and not checked since
 		}
 		first, last := checks[m][0], checks[m][len(checks[m])-1]
 		says := fmt.Sprintf("At the last check, on %s, the books for %s were %s, with %d still to decide.",
-			last.At.In(in).Format("2 January"), last.Month.Format("January 2006"), off(last), last.Open)
+			last.At.In(in).Format("2 January"), last.Month.Format("January 2006"), off(last.Difference, currency), last.Open)
 		if first.Difference != last.Difference {
-			says += " They started at " + off(first) + "."
+			says += " They started at " + off(first.Difference, currency) + "."
 		}
 		out = append(out, says)
 	}
 	return out
+}
+
+func off(by money.Micros, currency string) string {
+	way := "off"
+	if by > 0 {
+		way = "too high"
+	} else if by < 0 {
+		way = "too low"
+	}
+	return fmt.Sprintf("%s %s %s", currency, by.Abs(), way)
 }
 
 // mentions says whether a line is about a record or an amount.
