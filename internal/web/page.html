@@ -80,7 +80,7 @@ const logo=(k,name)=>`<span class="brand"><svg class="logo" aria-hidden="true"><
 const stripe=logo('stripe','Stripe'),books=logo('quickbooks','QuickBooks'),bankName=`<span class="brand">${icon('not_received')}Bank</span>`;
 const box=(title,body,tools='')=>`<section class="box"><div class="row"><h2>${title}</h2>${tools}</div>${body}</section>`;
 const start=(c,first)=>box(first?'Start the month end':'Start over',`<div class="pad" style="padding-top:0"><p class="soft">${first?'This compares Stripe, the bank statement and QuickBooks, and lists what does not add up.'
-:`${c.month?`This reads the records of ${esc(c.client)} again`:`This puts the books of ${esc(c.client)} back as they were`} and clears the audit trail.`}</p>
+:`${c.month?`This reads the records of ${esc(c.client)} again`:`This puts the books of ${esc(c.client)} back as they were`}. The history of earlier decisions is kept.`}</p>
 <div class="row"><label for="steps">Approval steps</label><select id="steps"><option value="default">Simple: one person approves</option><option value="partner-review">Partner review: a second person approves</option></select>
 <button class="${first?'go':''}" data-start="${first?'':'over'}">${first?'Start the month end':'Start over'}</button></div></div>`);
 const sources=c=>c.month&&role==='partner'?box(books,`<div class="pad" style="padding-top:0"><p class="soft">Sign in to QuickBooks to connect the books of ${esc(c.client)}, or to connect them again.</p><p><a href="/quickbooks">Connect QuickBooks</a></p></div>`)+bank(c):bank(c);
