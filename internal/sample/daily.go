@@ -3,6 +3,8 @@ package sample
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
@@ -11,6 +13,7 @@ import (
 // Bakery returns a client that gets new invented records every day, for the
 // month that now is in. A day's records are always the same.
 func Bakery(now time.Time) books.Month {
+	now = now.UTC()
 	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	m := books.Month{
 		Client: "Corner Bakery " + start.Format("January"), Currency: "USD", Start: start, End: start.AddDate(0, 1, 0),
@@ -22,6 +25,9 @@ func Bakery(now time.Time) books.Month {
 // changes that people made to the books stay.
 func Bake(m books.Month, now time.Time) books.Month {
 	from, until := 1, now.UTC().Day()
+	if now.Before(m.Start) {
+		return m
+	}
 	if !now.Before(m.End) {
 		until = m.End.AddDate(0, 0, -1).Day()
 	}
@@ -30,7 +36,13 @@ func Bake(m books.Month, now time.Time) books.Month {
 	}
 	m.Entries = append([]books.Entry(nil), m.Entries...)
 	for day := from; day <= until; day++ {
-		m.Entries = append(m.Entries, enter(m.Start, day)...)
+		for _, e := range enter(m.Start, day) {
+			// A fix has the ID of its Stripe record. The bakery sees that one and does not enter it again.
+			fix := strings.TrimPrefix(e.ID, "qb_")
+			if !slices.ContainsFunc(m.Entries, func(old books.Entry) bool { return old.ID == fix }) {
+				m.Entries = append(m.Entries, e)
+			}
+		}
 	}
 	m.Items, m.Payouts, m.Bank = nil, nil, nil
 	for day := 1; day <= until; day++ {
