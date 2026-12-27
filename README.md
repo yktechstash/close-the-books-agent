@@ -26,9 +26,30 @@ For example, a customer pays $398.58 and Stripe keeps a fee of $11.86. The books
 ## What it will not do
 
 - **Guess.** Two records match only when the amount is exactly the same and a second proof agrees: the same reference, or a date within 3 days when only one record fits.
-- **Let AI decide.** Fixed rules find the differences and draft the fixes, so the same books always give the same result. No AI is used today. The plan is to use it only to word the explanations.
+- **Let AI decide.** Fixed rules find the differences and draft the fixes, so the same books always give the same result. AI only works out what a question means, and code writes the answer from the records.
 - **Risk counting money twice.** When the books might already hold the money, it reports the problem without a fix.
 - **Take silence as a yes.** An unanswered exception stays open. A reminder is logged every 3 days, but sending it to someone is not built yet.
+
+## An agent keeps watch
+
+Each month end can have an agent. It looks at the books every day and after every decision, works out what probably happened, and asks people about what needs them. It has no way to approve, dismiss or change anything.
+
+```mermaid
+flowchart LR
+    D[Every day] --> L[Look at the books]
+    L --> I[Work out what<br/>probably happened]
+    I --> A[Ask people, once<br/>for each problem]
+    A --> W[Wait]
+    W -->|a person decides| L
+    W -->|the next day| L
+    L -->|the month is done| E[Stop]
+```
+
+- **It gives new problems time.** A record from the last 3 days may still be entered, so the agent waits before it asks.
+- **It goes on by itself.** An approval wakes it. It checks that the problem is really gone, and says so in the history.
+- **You can ask about the past.** "What happened to the recon in the last 15 days?" gets an answer that code writes from the permanent history. A small open model only sorts the question, and never sees the books.
+
+The site has the agent's work and the answers in its API. The page does not show them yet. See [how the agent works](docs/architecture.md#the-agent).
 
 ## Every record has a state
 
