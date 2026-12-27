@@ -15,6 +15,7 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/books"
+	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 )
 
@@ -31,6 +32,9 @@ type Office struct {
 	Clients  []books.Month   // each client's books as they are when a month end starts
 	Live     map[string]Read // for clients whose records are read at that moment instead
 }
+
+// readLimit leaves time in one request to start the month end after the reading.
+const readLimit = 30 * time.Second
 
 // Read fills in the records of a client's month.
 type Read func(ctx context.Context, m books.Month) (books.Month, error)
@@ -62,15 +66,24 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 		return err
 	}
 	id := workflowID(m)
-	if !over {
-		if _, err = o.Temporal.DescribeWorkflowExecution(ctx, id, ""); err == nil {
-			return errStarted
-		} else if !notFound(err) {
+	if read := o.Live[name]; read != nil { // before anything is thrown away, because it can fail
+		if !over {
+			if err := o.unstarted(ctx, id); err != nil {
+				return err
+			}
+		}
+		once, cancel := context.WithTimeout(ctx, readLimit)
+		m, err = read(once, m)
+		cancel()
+		if err != nil {
 			return err
 		}
+		if _, err := check.Run(m); err != nil {
+			return Refuse("these records cannot be checked: " + err.Error())
+		}
 	}
-	if read := o.Live[name]; read != nil { // before anything is thrown away, because it can fail
-		if m, err = read(ctx, m); err != nil {
+	if !over { // reading takes a while, so someone else may have started it meanwhile
+		if err := o.unstarted(ctx, id); err != nil {
 			return err
 		}
 	}
@@ -88,6 +101,18 @@ func (o *Office) Start(ctx context.Context, name string, set flows.Set, over boo
 	}, closing.CloseMonth, closing.Request{Client: m.Client, Flows: set})
 	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
 		return errStarted
+	}
+	return err
+}
+
+// unstarted refuses a month end that has been started before.
+func (o *Office) unstarted(ctx context.Context, id string) error {
+	_, err := o.Temporal.DescribeWorkflowExecution(ctx, id, "")
+	if err == nil {
+		return errStarted
+	}
+	if notFound(err) {
+		return nil
 	}
 	return err
 }

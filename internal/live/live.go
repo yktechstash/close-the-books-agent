@@ -52,6 +52,8 @@ func unread(side string, err error) error {
 }
 
 // Month returns the month that holds t where the client is, with no records yet.
+// It suits places at or ahead of UTC: the dates in records are midnight UTC, which
+// is still the day before in the Americas.
 func Month(client, currency string, t time.Time, where *time.Location) books.Month {
 	t = t.In(where)
 	start := time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, where)
