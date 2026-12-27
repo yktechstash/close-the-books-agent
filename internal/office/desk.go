@@ -119,3 +119,14 @@ func (o *Office) Tell(ctx context.Context, n agent.News) error {
 	}
 	return o.Ledger.Remember(ctx, lines)
 }
+
+// Write implements agent.Desk.
+func (o *Office) Write(ctx context.Context, n agent.News) (bool, error) {
+	m, err := o.Month(n.Client)
+	if err != nil || o.Send == nil {
+		return false, nil // no longer a client, or emails are not set up
+	}
+	subject, text := letter(n, m.Currency, o.Site)
+	err = o.Send(ctx, fmt.Sprintf("%s/%d", n.Key, n.Look), subject, text)
+	return err == nil, err
+}

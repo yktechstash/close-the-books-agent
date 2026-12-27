@@ -29,6 +29,7 @@ type Question struct {
 	investigate.Case
 	At      time.Time `json:"at"`
 	Settled time.Time `json:"settled"` // zero while it waits
+	Sent    bool      `json:"sent"`    // people had an email about it, if emails are set up
 }
 
 // Sight is what the agent sees when it looks.
@@ -79,12 +80,28 @@ func (s *State) take(now Sight, at time.Time) News {
 		q := Question{Case: c, At: at}
 		s.Asked, n.Asked = append(s.Asked, q), append(n.Asked, q)
 	}
-	for _, q := range s.Asked {
-		if q.Settled.IsZero() {
-			n.Waiting++
+	for i, q := range s.Asked {
+		if !q.Settled.IsZero() {
+			continue
+		}
+		n.Waiting++
+		for _, c := range now.Cases { // what is left of a question reads as it is now
+			if slices.EqualFunc(q.Parts, c.Parts, func(a, b investigate.Part) bool { return a.ID == b.ID }) {
+				s.Asked[i].Case = c
+			}
 		}
 	}
 	return n
+}
+
+// unsent returns the open questions that people had no email about.
+func (s *State) unsent() (out []Question) {
+	for _, q := range s.Asked {
+		if q.Settled.IsZero() && !q.Sent {
+			out = append(out, q)
+		}
+	}
+	return out
 }
 
 // settle finds what was asked about and is no longer there. If that is only part
