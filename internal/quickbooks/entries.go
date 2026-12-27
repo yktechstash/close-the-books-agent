@@ -13,8 +13,11 @@ import (
 
 // row is a line of a report, or a section that holds more of them.
 type row struct {
-	Cells []cell `json:"ColData"`
-	Rows  struct {
+	Cells  []cell `json:"ColData"`
+	Header struct {
+		Cells []cell `json:"ColData"`
+	} `json:"Header"`
+	Rows struct {
 		Row []row `json:"Row"`
 	} `json:"Rows"`
 }
@@ -31,7 +34,9 @@ type report struct {
 			MetaData []struct{ Name, Value string }
 		}
 	} `json:"Columns"`
-	row
+	Rows struct {
+		Row []row `json:"Row"`
+	} `json:"Rows"`
 }
 
 const columns = "tx_date,txn_type,doc_num,memo,split_acc,currency,subt_nat_amount,nat_foreign_amount"
@@ -73,6 +78,9 @@ func (c Company) Entries(ctx context.Context, m books.Month, a Accounts) ([]book
 	var read func(rows []row) error
 	read = func(rows []row) error {
 		for _, w := range rows {
+			if h := w.Header.Cells; len(h) > 0 && h[0].ID != a.Stripe {
+				return fmt.Errorf("quickbooks: asked for account %s, but got %q", a.Stripe, h[0].Value)
+			}
 			if err := read(w.Rows.Row); err != nil {
 				return err
 			}
@@ -91,15 +99,23 @@ func (c Company) Entries(ctx context.Context, m books.Month, a Accounts) ([]book
 			if i, ok := at["currency"]; ok && w.Cells[i].Value != m.Currency {
 				return fmt.Errorf("quickbooks: %s is in %q, but the Stripe account is in %s", id, w.Cells[i].Value, m.Currency)
 			}
-			n, err := money.Parse(strings.ReplaceAll(get(amount), ",", ""))
+			text := strings.ReplaceAll(get(amount), ",", "")
+			if text == "" && amount == "nat_foreign_amount" {
+				text = "0"
+			}
+			n, err := money.Parse(text)
 			if err != nil {
 				return fmt.Errorf("quickbooks: %s: %w", id, err)
+			}
+			if n == 0 { // such as a new exchange rate, which moves no money
+				continue
 			}
 			if lines[id]++; lines[id] > 1 {
 				id = fmt.Sprintf("%s#%d", id, lines[id])
 			}
+			kind := a.kind(get("split_acc"), n)
 			out = append(out, books.Entry{
-				ID: id, Kind: a.kind(get("split_acc"), n), Reference: reference(get("doc_num"), get("memo")), Amount: n, Date: date,
+				ID: id, Kind: kind, Reference: reference(kind, get("doc_num"), get("memo")), Amount: n, Date: date,
 			})
 		}
 		return nil

@@ -26,8 +26,8 @@ func read(t *testing.T, lines []string, change ...string) ([]books.Entry, error)
 	}
 	for _, line := range lines {
 		f := strings.Split(line, "|")
-		rows = append(rows, `{"type":"Data","ColData":[{"value":"`+f[0]+`"},{"value":"`+f[1]+`","id":"`+f[2]+`"},{"value":"`+
-			strings.Join(f[3:], `"},{"value":"`)+`"}]}`)
+		rows = append(rows, `{"ColData":[{"value":"`+f[0]+`"},{"value":"`+f[1]+`","id":"`+f[2]+`"},{"value":"`+
+			strings.Join(f[3:], `"},{"value":"`)+`"}],"type":"Data"}`)
 	}
 	body := strings.NewReplacer("COLS", strings.Join(cols, ","), "LINES", strings.Join(rows, ",")).Replace(ledger)
 	c := company(t, func(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +46,7 @@ func TestEntries(t *testing.T) {
 		"2026-12-05|Journal Entry|7|T-1||Stripe fees|SGD|-3.00|-2.14",
 		"2026-12-06|Expense|8||T-1|Sales|SGD|-11.00|-10.00",
 		"2026-12-07|Transfer|9|X|Payout po_1 to DBS|DBS|SGD|-20.00|-18.00",
+		"2026-12-08|Journal Entry|11|||Exchange Gain or Loss|SGD|1.00|",
 		"2026-12-08|Expense|10|||Disputes|SGD|-20.00|-18.00",
 	})
 	require.NoError(t, err)
@@ -63,13 +64,14 @@ func TestEntries(t *testing.T) {
 }
 
 func TestEntriesThatCannotBeTrusted(t *testing.T) {
-	good := "2026-12-05|Journal Entry|7|T-1||Sales|SGD|12.00|10.00"
+	good := "2026-12-05|Journal Entry|7|T-1||Sales|SGD|12.00|8.00"
 	for says, change := range map[string][]string{
 		"but got 2026-12-02":    {`"StartPeriod":"2026-12-01"`, `"StartPeriod":"2026-12-02"`},
 		"no nat_foreign_amount": {"nat_foreign_amount", "other"},
 		`is in "USD"`:           {`"SGD"`, `"USD"`},
+		"asked for account 99":  {`"id":"99"`, `"id":"13"`},
 		"has no date":           {"2026-12-05", "Unable to display more data"},
-		"is not a decimal":      {`"10.00"}]}`, `""}]}`},
+		"is not a decimal":      {`"8.00"`, `"ten"`},
 	} {
 		got, err := read(t, []string{good}, change...)
 		require.ErrorContains(t, err, says)
