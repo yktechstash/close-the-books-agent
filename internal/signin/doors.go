@@ -18,14 +18,17 @@ type Doors struct {
 	Members  Members
 }
 
-// The __Host- names make browsers refuse these cookies from any other site.
+// Browsers take a __Host- cookie only from this exact host over HTTPS, so no
+// other site can plant one.
 const (
 	sessionCookie = "__Host-session"
 	secretCookie  = "__Host-signin"
 	timeToSignIn  = 10 * time.Minute
+	remove        = -time.Second
 )
 
-// Add puts the pages on a site.
+// Add puts the pages on a site. Signing out removes the browser's cookie, but a
+// copy of it stays good until it is too old. The site must refuse posts from others.
 func (d Doors) Add(mux *http.ServeMux) {
 	mux.HandleFunc("GET /signin", func(w http.ResponseWriter, r *http.Request) {
 		secret := NewSecret()
@@ -34,7 +37,7 @@ func (d Doors) Add(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /signin/callback", d.back)
 	mux.HandleFunc("POST /signout", func(w http.ResponseWriter, _ *http.Request) {
-		keep(w, sessionCookie, "", -1)
+		keep(w, sessionCookie, "", remove)
 		w.WriteHeader(http.StatusNoContent)
 	})
 }
@@ -45,9 +48,13 @@ func (d Doors) back(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(secretCookie); err == nil {
 		secret = c.Value
 	}
-	keep(w, secretCookie, "", -1)
 	if secret == "" || subtle.ConstantTimeCompare([]byte(r.FormValue("state")), []byte(State(secret))) != 1 {
 		refuse(w, http.StatusBadRequest, "That sign-in took too long or was started somewhere else.")
+		return
+	}
+	keep(w, secretCookie, "", remove)
+	if r.FormValue("error") != "" { // such as someone who pressed cancel
+		refuse(w, http.StatusForbidden, "You did not finish signing in.")
 		return
 	}
 	email, err := d.Google.Email(r.Context(), r.FormValue("code"), secret, time.Now())
@@ -71,27 +78,10 @@ func (d Doors) back(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// Who returns the member making a request, if they are signed in and still invited.
-func (d Doors) Who(r *http.Request) (Member, bool) {
-	c, err := r.Cookie(sessionCookie)
-	if err != nil {
-		return Member{}, false
-	}
-	email, ok := d.Sessions.Open(c.Value, time.Now())
-	if !ok {
-		return Member{}, false
-	}
-	return d.Members.Find(email)
-}
-
-// keep stores a cookie that scripts cannot read. A negative time removes it.
-func keep(w http.ResponseWriter, name, value string, how time.Duration) {
-	seconds := int(how / time.Second)
-	if how < 0 {
-		seconds = -1
-	}
+// keep stores a cookie that scripts cannot read.
+func keep(w http.ResponseWriter, name, value string, lifetime time.Duration) {
 	http.SetCookie(w, &http.Cookie{
-		Name: name, Value: value, Path: "/", MaxAge: seconds,
+		Name: name, Value: value, Path: "/", MaxAge: int(lifetime / time.Second),
 		Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 	})
 }

@@ -15,7 +15,13 @@ import (
 func TestSigningIn(t *testing.T) {
 	var asked url.Values // what the browser took to Google
 	email := "ada@gmail.com"
+	broken := false
 	google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if broken {
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte("<html>"))
+			return
+		}
 		claims := fmt.Sprintf(`{"iss":"accounts.google.com","aud":"client","exp":%d,"nonce":%q,"email":%q,"email_verified":true}`,
 			time.Now().Add(time.Hour).Unix(), asked.Get("nonce"), email)
 		_, _ = fmt.Fprintf(w, `{"id_token":"x.%s.x"}`, base64.RawURLEncoding.EncodeToString([]byte(claims)))
@@ -35,6 +41,9 @@ func TestSigningIn(t *testing.T) {
 		mux.ServeHTTP(w, r)
 		return w.Result()
 	}
+	safe := func(c *http.Cookie) {
+		require.True(t, c.Secure && c.HttpOnly && c.SameSite == http.SameSiteLaxMode && c.Path == "/" && c.Domain == "")
+	}
 	start := func() *http.Cookie {
 		out := visit("GET", "/signin")
 		to, err := out.Location()
@@ -42,7 +51,8 @@ func TestSigningIn(t *testing.T) {
 		require.Equal(t, "accounts.google.com", to.Host)
 		asked = to.Query()
 		c := out.Cookies()[0]
-		require.True(t, c.Secure && c.HttpOnly && c.SameSite == http.SameSiteLaxMode)
+		require.Equal(t, 600, c.MaxAge)
+		safe(c)
 		require.NotContains(t, to.String(), c.Value, "the secret must stay in the browser")
 		return c
 	}
@@ -51,21 +61,23 @@ func TestSigningIn(t *testing.T) {
 	kept := start()
 	out := visit("GET", back(), kept)
 	require.Equal(t, http.StatusSeeOther, out.StatusCode)
+	require.Negative(t, out.Cookies()[0].MaxAge, "the secret is used up")
 	session := out.Cookies()[1]
-	r := httptest.NewRequest("GET", "/", nil)
-	_, ok := d.Who(r)
-	require.False(t, ok, "not signed in")
-	r.AddCookie(session)
-	who, ok := d.Who(r)
+	require.Equal(t, 7*24*60*60, session.MaxAge)
+	safe(session)
+	who, ok := sessions.Open(session.Value, time.Now())
 	require.True(t, ok)
-	require.Equal(t, Member{"ada@gmail.com", Partner}, who)
-	d.Members = Members{"bo@gmail.com": Partner}
-	_, ok = d.Who(r)
-	require.False(t, ok, "no longer invited")
+	require.Equal(t, email, who)
 
 	require.Equal(t, 400, visit("GET", back()).StatusCode, "another browser")
 	require.Equal(t, 400, visit("GET", "/signin/callback?code=1&state=x", kept).StatusCode, "another sign-in")
 	require.Equal(t, 400, visit("GET", "/signin/callback?code=1&state="+State(""), &http.Cookie{Name: secretCookie}).StatusCode)
+	require.Equal(t, 403, visit("GET", back()+"&error=access_denied", kept).StatusCode, "cancelled")
+	broken = true
+	out = visit("GET", back(), kept)
+	require.Equal(t, 502, out.StatusCode)
+	require.Len(t, out.Cookies(), 1, "no session")
+	broken = false
 
 	email = "eve@gmail.com"
 	kept = start()
