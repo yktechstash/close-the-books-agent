@@ -1,0 +1,151 @@
+// Package office starts month ends on Temporal, and passes on the decisions people make about them.
+package office
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/worker"
+
+	"github.com/yktechstash/close-the-books-agent/flows"
+	"github.com/yktechstash/close-the-books-agent/internal/books"
+	"github.com/yktechstash/close-the-books-agent/internal/closing"
+)
+
+// Ledger is where the books live. Put replaces a client's month.
+type Ledger interface {
+	closing.Ledger
+	Put(ctx context.Context, m books.Month) error
+}
+
+// Office handles the month ends of one firm's clients.
+type Office struct {
+	Temporal client.Client
+	Ledger   Ledger
+	Clients  []books.Month // each client's books as they are when a month end starts
+}
+
+// ErrRefused means a request broke a rule. Its text says which, for the person who made it.
+var ErrRefused = errors.New("refused")
+
+type refusal struct{ error }
+
+func (refusal) Is(target error) bool { return target == ErrRefused }
+
+// Refuse returns an ErrRefused that gives the reason.
+func Refuse(reason string) error { return refusal{errors.New(reason)} }
+
+// Worker returns the worker that carries out the month ends. Nothing happens
+// while none is running, but Temporal keeps every month end for the next one.
+func (o *Office) Worker() worker.Worker {
+	w := worker.New(o.Temporal, closing.TaskQueue, worker.Options{WorkerStopTimeout: 10 * time.Second})
+	w.RegisterWorkflow(closing.CloseMonth)
+	w.RegisterActivity(&closing.Activities{Ledger: o.Ledger})
+	return w
+}
+
+// Start puts a client's books back as they were and begins the month end. One
+// that was started before is thrown away only if the caller says over.
+func (o *Office) Start(ctx context.Context, name string, set flows.Set, over bool) error {
+	m, err := o.month(name)
+	if err != nil {
+		return err
+	}
+	id := workflowID(m)
+	if over {
+		err = o.Temporal.TerminateWorkflow(ctx, id, "", "started over")
+	} else if _, err = o.Temporal.DescribeWorkflowExecution(ctx, id, ""); err == nil {
+		return errStarted
+	}
+	if err != nil && !notFound(err) {
+		return err
+	}
+	if err := o.Ledger.Put(ctx, m); err != nil {
+		return err
+	}
+	_, err = o.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID: id, TaskQueue: closing.TaskQueue, WorkflowExecutionErrorWhenAlreadyStarted: true,
+		WorkflowTaskTimeout: 3 * time.Second, // how long it takes to notice that another copy of the app dropped a step
+	}, closing.CloseMonth, closing.Request{Client: m.Client, Flows: set})
+	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
+		return errStarted
+	}
+	return err
+}
+
+// State returns where a month end stands, or nil if it has not been started. It
+// waits for work under way, but not longer than patience.
+func (o *Office) State(ctx context.Context, name string, patience time.Duration) (*closing.State, error) {
+	m, err := o.month(name)
+	if err != nil {
+		return nil, err
+	}
+	failed := 0
+	for end := time.Now().Add(patience); ; time.Sleep(100 * time.Millisecond) {
+		once, cancel := context.WithTimeout(ctx, 3*time.Second)
+		answer, err := o.Temporal.QueryWorkflow(once, workflowID(m), "", closing.StateQuery)
+		cancel()
+		if notFound(err) {
+			return nil, nil
+		}
+		if err != nil && ctx.Err() == nil && failed < 5 {
+			failed++
+			continue // another copy of the app may have dropped the question, and asking again is safe
+		}
+		if err != nil {
+			return nil, err
+		}
+		var s closing.State
+		if err := answer.Get(&s); err != nil || !s.Busy || time.Now().After(end) {
+			return &s, err
+		}
+	}
+}
+
+// Decide carries out one person's decision.
+func (o *Office) Decide(ctx context.Context, name string, d closing.Decision) error {
+	m, err := o.month(name)
+	if err != nil {
+		return err
+	}
+	h, err := o.Temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
+		WorkflowID: workflowID(m), UpdateName: closing.DecideUpdate, Args: []any{d},
+		WaitForStage: client.WorkflowUpdateStageCompleted,
+	})
+	if err == nil {
+		err = h.Get(ctx, nil)
+	}
+	var broken *temporal.ApplicationError
+	switch {
+	case errors.As(err, &broken):
+		return Refuse(broken.Message())
+	case notFound(err):
+		return Refuse("this month end is over or has not started")
+	}
+	return err
+}
+
+var errStarted = Refuse("this month end has already been started")
+
+func (o *Office) month(name string) (books.Month, error) {
+	i := slices.IndexFunc(o.Clients, func(m books.Month) bool { return m.Client == name })
+	if i < 0 {
+		return books.Month{}, Refuse("there is no client with that name")
+	}
+	return o.Clients[i], nil
+}
+
+func notFound(err error) bool {
+	var missing *serviceerror.NotFound
+	return errors.As(err, &missing)
+}
+
+func workflowID(m books.Month) string {
+	return "close-" + strings.ReplaceAll(strings.ToLower(m.Client), " ", "-") + m.Start.Format("-2006-01")
+}
