@@ -57,6 +57,18 @@ func (l *Postgres) Load(ctx context.Context, client string) (books.Month, error)
 	return load(ctx, l.pool, client, "")
 }
 
+// Change replaces a client's month with what change makes of it. The month stays
+// locked meanwhile, so a fix that is made at the same time is not lost.
+func (l *Postgres) Change(ctx context.Context, client string, change func(books.Month) books.Month) error {
+	return pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		m, err := load(ctx, tx, client, "FOR UPDATE")
+		if err != nil {
+			return err
+		}
+		return put(ctx, tx, change(m))
+	})
+}
+
 // Apply makes an approved fix once, like Memory.Apply. The month stays locked
 // until the fix and its key are both saved, so two fixes cannot overwrite each other.
 func (l *Postgres) Apply(ctx context.Context, client, key, exceptionID string) error {

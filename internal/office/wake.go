@@ -2,6 +2,8 @@ package office
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"go.temporal.io/sdk/client"
@@ -21,6 +23,24 @@ func (o *Office) Wake(ctx context.Context, name string) error {
 	_, err = o.Temporal.SignalWithStartWorkflow(ctx, id, closing.WakeSignal, nil,
 		client.StartWorkflowOptions{TaskQueue: closing.TaskQueue, WorkflowTaskTimeout: 3 * time.Second}, agent.Follow, agent.Request{Client: name, Month: m.Start})
 	return err
+}
+
+// WakeAll wakes every agent for its daily look. Clients in Grow get an agent if
+// they have none. The others get one when a person starts their month end.
+func (o *Office) WakeAll(ctx context.Context) error {
+	var all []error
+	for _, m := range o.Clients {
+		var err error
+		if o.Grow[m.Client] != nil {
+			err = o.Wake(ctx, m.Client)
+		} else if err = o.Temporal.SignalWorkflow(ctx, closing.AgentID(workflowID(m)), "", closing.WakeSignal, nil); notFound(err) {
+			err = nil
+		}
+		if err != nil {
+			all = append(all, fmt.Errorf("%s: %w", m.Client, err))
+		}
+	}
+	return errors.Join(all...)
 }
 
 // Agent returns what the agent of a client knows, or nil if there is none. It

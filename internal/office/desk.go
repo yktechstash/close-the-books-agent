@@ -13,6 +13,7 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/flows"
 	"github.com/yktechstash/close-the-books-agent/internal/agent"
+	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
 	"github.com/yktechstash/close-the-books-agent/internal/closing"
 	"github.com/yktechstash/close-the-books-agent/internal/history"
@@ -50,6 +51,8 @@ func (o *Office) Look(ctx context.Context, name string, month time.Time) (agent.
 		}
 	} else if !errors.Is(err, errStarted) {
 		return agent.Sight{}, err
+	} else if err := o.grow(ctx, name, id); err != nil {
+		return agent.Sight{}, err
 	} else if err := o.checkAgain(ctx, id); err != nil {
 		return agent.Sight{}, err
 	}
@@ -77,6 +80,19 @@ func (o *Office) Look(ctx context.Context, name string, month time.Time) (agent.
 		return !slices.ContainsFunc(s.Open, func(i closing.Item) bool { return i.ID == e.ID })
 	})
 	return agent.Sight{Cases: investigate.Look(m, r, time.Now()), Over: s.Over}, nil
+}
+
+// grow adds new records to the books, unless the month end is no longer running.
+func (o *Office) grow(ctx context.Context, name, id string) error {
+	add := o.Grow[name]
+	if add == nil {
+		return nil
+	}
+	run, err := o.Temporal.DescribeWorkflowExecution(ctx, id, "")
+	if err != nil || run.WorkflowExecutionInfo.Status != enums.WORKFLOW_EXECUTION_STATUS_RUNNING {
+		return err
+	}
+	return o.Ledger.Change(ctx, name, func(m books.Month) books.Month { return add(m, time.Now()) })
 }
 
 // checkAgain has a month end check its books, unless it is over or doing so already.

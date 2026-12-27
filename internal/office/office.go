@@ -26,6 +26,7 @@ import (
 type Ledger interface {
 	closing.Ledger
 	Put(ctx context.Context, m books.Month) error
+	Change(ctx context.Context, client string, change func(books.Month) books.Month) error
 	Recall(ctx context.Context, client string, from, until time.Time) ([]history.Event, error)
 }
 
@@ -35,6 +36,8 @@ type Office struct {
 	Ledger   Ledger
 	Clients  []books.Month   // each client's books as they are when a month end starts
 	Live     map[string]Read // for clients whose records are read at that moment instead
+	// Grow adds the records that are new by now to the month of an invented client.
+	Grow map[string]func(m books.Month, now time.Time) books.Month
 	// SaveStatement keeps the bank lines of a client in Live.
 	SaveStatement func(ctx context.Context, m books.Month, by string) error
 }
