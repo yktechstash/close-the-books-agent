@@ -68,7 +68,6 @@ func TestAsk(t *testing.T) {
 	_, says = send(away, "Harbor Coffee", "tell me")
 	require.Contains(t, says, "the AI model is away")
 
-
 	refuses := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
 	defer refuses.Close()
 	_, says = send(model.Model{URL: refuses.URL, Key: "old"}, "Harbor Coffee", "what happened in the last 15 days")

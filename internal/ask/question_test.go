@@ -39,6 +39,10 @@ func TestUnderstandAlone(t *testing.T) {
 	require.True(t, q.Guessed)
 	require.Equal(t, Past, q.About)
 
+	q, err = Understand(t.Context(), away, "is invoice 1040 still open?", time.Now())
+	require.NoError(t, err)
+	require.Equal(t, Now, q.About)
+
 	_, err = Understand(t.Context(), away, "tell me a joke", time.Now())
 	require.ErrorIs(t, err, model.ErrAway)
 }

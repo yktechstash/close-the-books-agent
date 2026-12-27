@@ -104,6 +104,8 @@ func record(words []string) string {
 	return ""
 }
 
+var open = regexp.MustCompile(`(?i)\b(open|still|waiting|pending|now)\b`)
+
 var not = regexp.MustCompile(`(?i)\b(not|never|\w+n['’]?t)\b`)
 
 // parts are the words that ask for one part of what happened.
@@ -141,6 +143,9 @@ func Understand(ctx context.Context, m Model, text string, now time.Time) (Quest
 	if err != nil && (when.Said || find != "" || part(rest) != Everything) {
 		log.Printf("sorting a question without the model: %v", err)
 		q.About, q.Guessed, err = Past, true, nil // these words nearly always ask about the past
+		if !when.Said && open.MatchString(text) {
+			q.About = Now
+		}
 	}
 	if err != nil {
 		return Question{}, err
