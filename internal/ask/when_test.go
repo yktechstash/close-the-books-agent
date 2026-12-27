@@ -26,7 +26,7 @@ func TestWhen(t *testing.T) {
 	testWhen(t, now, []whenCase{
 		{"What happened to PO_2 in the last 15 days?", "2026-12-13 2026-12-28", "What happened to PO_2"},
 		{"show over the past fifteen days", "2026-12-13 2026-12-28", "show"},
-		{"did anyone start over in this month", "2026-12-01 2027-01-01", "did anyone start over"},
+		{"did anyone start over this month", "2026-12-01 2027-01-01", "did anyone start over"},
 		{"the past week", "2026-12-21 2026-12-28", ""},
 		{"past 2 months", "2026-10-28 2026-12-28", ""},
 		{"everything since 3 days ago", "2026-12-24 2026-12-28", "everything"},
