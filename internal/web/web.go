@@ -3,8 +3,6 @@ package web
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -22,9 +20,8 @@ import (
 var page []byte
 
 const (
-	limit          = 50 * time.Second // for one request
-	patience       = 15 * time.Second // for a month end that is still working
-	shortestSecret = 12
+	limit    = 50 * time.Second // for one request
+	patience = 15 * time.Second // for a month end that is still working
 )
 
 // status is one client and its month end, which is null until it starts.
@@ -34,11 +31,11 @@ type status struct {
 	Problem string         `json:"problem,omitempty"` // why there is no state to show
 }
 
-// New returns the site. Everything on it needs the password.
-func New(open office.Open, password string) (http.Handler, error) {
-	if len(password) < shortestSecret {
-		return nil, errors.New("SITE_PASSWORD needs at least 12 characters")
-	}
+// Lock decides who gets in. It wraps the whole site, and may add pages to it.
+type Lock func(mux *http.ServeMux) http.Handler
+
+// New returns the site behind a lock.
+func New(open office.Open, lock Lock) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -48,7 +45,7 @@ func New(open office.Open, password string) (http.Handler, error) {
 	mux.HandleFunc("POST /api/start", answer(open, start))
 	mux.HandleFunc("POST /api/decide", answer(open, decide))
 	// A browser sends the password by itself, so other sites must not be able to post here.
-	return locked(password, http.NewCrossOriginProtection().Handler(mux)), nil
+	return http.NewCrossOriginProtection().Handler(lock(mux))
 }
 
 func clients(ctx context.Context, o *office.Office, _ struct{}) (any, error) {
@@ -138,19 +135,4 @@ func reply(w http.ResponseWriter, code int, body any) {
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		log.Print(err)
 	}
-}
-
-// locked asks for the password. Any user name will do.
-func locked(password string, next http.Handler) http.Handler {
-	want := sha256.Sum256([]byte(password))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, given, _ := r.BasicAuth()
-		got := sha256.Sum256([]byte(given))
-		if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Close the books", charset="UTF-8"`)
-			http.Error(w, "This site needs a password.", http.StatusUnauthorized)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
 }

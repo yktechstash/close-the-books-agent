@@ -16,10 +16,11 @@ const password = "a long password"
 
 func TestTheSiteIsLocked(t *testing.T) {
 	open := func(context.Context) (*office.Office, func(), error) { return &office.Office{}, func() {}, nil }
-	_, err := New(open, "short")
+	_, err := Password("short")
 	require.Error(t, err)
-	site, err := New(open, password)
+	lock, err := Password(password)
 	require.NoError(t, err)
+	site := New(open, lock)
 
 	for name, c := range map[string]struct {
 		method, path, body, password, from string
