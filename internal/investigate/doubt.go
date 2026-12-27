@@ -69,7 +69,7 @@ func (l look) notReceived(c *Case, add func(string, ...any), want books.Entry) {
 	case c.Early:
 		c.Next = "Wait, because it is only just due."
 	default:
-		add("The bank statement goes on to %s, and no other line has that amount.", l.day(last.Date))
+		add("The bank statement goes on to %s, and no line with that amount is left over.", l.day(last.Date))
 		c.Next = "Ask the client to look for it, and check in Stripe whether the payout failed."
 		if want.Amount > 0 {
 			c.Question = fmt.Sprintf("Stripe sent you %s, due on %s, but we could not find it on your bank statement. Can you check whether it arrived, perhaps in another account?", l.sum(want.Amount), l.day(want.Date))
