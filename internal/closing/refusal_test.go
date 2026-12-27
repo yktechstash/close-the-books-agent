@@ -10,6 +10,7 @@ import (
 
 	"github.com/yktechstash/close-the-books-agent/internal/books"
 	"github.com/yktechstash/close-the-books-agent/internal/check"
+	"github.com/yktechstash/close-the-books-agent/internal/signin"
 )
 
 func TestBadDecisionsAreRefused(t *testing.T) {
@@ -31,6 +32,23 @@ func TestBadDecisionsAreRefused(t *testing.T) {
 		h.CancelWorkflow()
 	}, 24*time.Hour)
 	h.ExecuteWorkflow(CloseMonth, standard(t, messy))
+}
+
+func TestOnlyAPartnerCanApprove(t *testing.T) {
+	h := newHarness(t)
+	as := func(role signin.Role, move string) func(State) Decision {
+		return func(s State) Decision {
+			fixable, _ := sort(s.Open)
+			return Decision{By: "asha@example.com", Role: role, Move: move, On: fixable[:1], Note: "why"}
+		}
+	}
+	h.decide(1*time.Hour, false, as(signin.Preparer, "approve"))
+	h.decide(2*time.Hour, false, as("someone", "approve"))
+	h.decide(3*time.Hour, true, as(signin.Preparer, "dismiss"))
+	h.decide(4*time.Hour, true, as(signin.Partner, "approve"))
+	h.RegisterDelayedCallback(h.CancelWorkflow, 24*time.Hour)
+	h.ExecuteWorkflow(CloseMonth, standard(t, messy))
+	require.Len(t, people(h.state()), 2)
 }
 
 func TestOnlyOneDecisionAtATime(t *testing.T) {

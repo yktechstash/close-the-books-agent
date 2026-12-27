@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/yktechstash/close-the-books-agent/internal/flow"
+	"github.com/yktechstash/close-the-books-agent/internal/signin"
 )
 
 // agent is the name the audit trail uses for what happens without a person.
@@ -62,6 +63,10 @@ func (r *run) allowed(d Decision, f flow.Flow, state, id string) error {
 	}
 	if m.Auto {
 		return fmt.Errorf("%q happens by itself once every exception is settled", d.Move)
+	}
+	// Without sign-in there are no roles, and everyone may approve.
+	if m.Does == flow.ApplyFix && d.Role != "" && d.Role != signin.Partner {
+		return fmt.Errorf("%q changes the books, so it needs a partner", d.Move)
 	}
 	if m.Requires(flow.Note) && strings.TrimSpace(d.Note) == "" {
 		return fmt.Errorf("%q needs a note", d.Move)
