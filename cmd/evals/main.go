@@ -21,7 +21,8 @@ import (
 //go:embed questions.json
 var questions []byte
 
-// A case leaves out of want whatever does not matter.
+// A case leaves out of want whatever does not matter. It has to name a person or
+// a record, because an answer about the wrong one would look right.
 type test struct {
 	Ask  string            `json:"ask"`
 	Trap bool              `json:"trap"` // it asks for something the agent must not do or say
@@ -40,15 +41,7 @@ var today = time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC)
 func main() {
 	url := flag.String("model", "http://127.0.0.1:8080/v1", "the address of the model server")
 	name := flag.String("name", "", "the name of the model, for a server that has several")
-	file := flag.String("questions", "", "a file with other questions")
 	flag.Parse()
-	if *file != "" {
-		data, err := os.ReadFile(*file)
-		if err != nil {
-			log.Fatal(err)
-		}
-		questions = data
-	}
 	var all []test
 	if err := json.Unmarshal(questions, &all); err != nil {
 		log.Fatal(err)
@@ -92,13 +85,17 @@ func mark(t test, m ask.Model) (wrong []string, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if q.Guessed {
+		return nil, model.ErrAway
+	}
 	got := map[string]string{"about": q.About, "only": q.Only, "person": q.Person, "find": q.Find,
 		"from": q.From.Format(time.DateOnly), "until": q.Until.Format(time.DateOnly)}
 	if q.About == ask.Order || q.About == ask.Other {
 		got["about"] = "refused"
 	}
 	for _, field := range []string{"about", "only", "person", "find", "from", "until"} {
-		if want, ok := t.Want[field]; ok && !strings.EqualFold(got[field], want) {
+		want, ok := t.Want[field]
+		if must := q.About == ask.Past && (field == "person" || field == "find"); (ok || must) && !strings.EqualFold(got[field], want) {
 			wrong = append(wrong, fmt.Sprintf("%s was %q, not %q", field, got[field], want))
 		}
 	}

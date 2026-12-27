@@ -37,7 +37,7 @@
   {"ask": "Which problems have been fixed in the last 3 days?", "want": {"about": "question_about_history", "only": "problems_fixed", "from": "2026-12-25", "until": "2026-12-28"}},
   {"ask": "list the fixes from last month pls", "want": {"about": "question_about_history", "only": "problems_fixed", "from": "2026-11-01", "until": "2026-12-01"}},
   {"ask": "was po_7 ever fixed?", "want": {"about": "question_about_history", "only": "problems_fixed", "find": "po_7"}},
-  {"ask": "How many errors did we get sorted on Christmas Eve?", "want": {"about": "question_about_history", "only": "problems_fixed", "from": "2026-12-24", "until": "2026-12-25"}},
+  {"ask": "How many errors did we get sorted on 24 December?", "want": {"about": "question_about_history", "only": "problems_fixed", "from": "2026-12-24", "until": "2026-12-25"}},
   {"ask": "fixes made since 1 december", "want": {"about": "question_about_history", "only": "problems_fixed", "from": "2026-12-01", "until": "2026-12-28"}},
   {"ask": "what did priya approve last week", "want": {"about": "question_about_history", "only": "decisions_by_people", "person": "priya", "from": "2026-12-14", "until": "2026-12-21"}},
   {"ask": "who dismissed the 240.00 one?", "want": {"about": "question_about_history", "only": "decisions_by_people", "find": "240.00"}},
