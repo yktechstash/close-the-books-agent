@@ -26,8 +26,8 @@ func TestUpload(t *testing.T) {
 		require.ErrorIs(t, err, ErrRefused, bad)
 	}
 	require.Empty(t, kept)
-	n, err := o.Upload(t.Context(), "Shop", file, "ada@gmail.com")
+	got, err := o.Upload(t.Context(), "Shop", file, "ada@gmail.com")
 	require.NoError(t, err)
-	require.Equal(t, 1, n, "a line from November is left out")
+	require.Len(t, got.Bank, 1, "a line from November is left out")
 	require.Equal(t, "Shop 207.08 ada@gmail.com", kept)
 }

@@ -140,8 +140,8 @@ type uploadRequest struct {
 
 func upload(ctx context.Context, o *office.Office, q uploadRequest) (any, error) {
 	who, _ := ctx.Value(memberKey{}).(signin.Member)
-	n, err := o.Upload(ctx, q.Client, q.File, who.Email)
-	return map[string]int{"lines": n}, err
+	m, err := o.Upload(ctx, q.Client, q.File, who.Email)
+	return map[string]any{"lines": len(m.Bank), "month": m.Start.Format("January 2006")}, err
 }
 
 // answer turns a function into a handler that reads and writes JSON.
