@@ -52,6 +52,9 @@ func TestTake(t *testing.T) {
 		}
 		require.Equal(t, look.asked, titles(n.Asked), look.why)
 		require.ElementsMatch(t, look.settled, titles(n.Settled), look.why)
+		for _, q := range s.unsent() {
+			require.Len(t, q.Parts, 1+strings.Count(q.Title, "+"), look.why+": it reads as it is now")
+		}
 	}
 	for range 2 * remembers {
 		s.take(Sight{Cases: []investigate.Case{about("fee:1@a")}}, time.Now())

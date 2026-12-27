@@ -38,11 +38,11 @@ func (d *desk) Tell(_ context.Context, n News) error {
 	return nil
 }
 
-func (d *desk) Write(_ context.Context, n News) error {
+func (d *desk) Write(_ context.Context, n News) (bool, error) {
 	if d.written = append(d.written, n); len(d.written) < 3 { // both tries on the first day
-		return errors.New("the mail server is away")
+		return false, errors.New("the mail server is away")
 	}
-	return nil
+	return len(d.written) > 3, nil // and emails were off on the second
 }
 
 func TestItWaitsForAPersonAndThenGoesOnByItself(t *testing.T) {
@@ -63,8 +63,8 @@ func TestItWaitsForAPersonAndThenGoesOnByItself(t *testing.T) {
 		require.GreaterOrEqual(t, d.looks, 9, "it looked every day")
 		require.Len(t, d.told, 1, "but asked once")
 		require.Len(t, d.told[0].Asked, 1)
-		require.Len(t, d.written, 3, "the email goes out a day later, and only once")
-		require.Len(t, d.written[2].Asked, 1)
+		require.Len(t, d.written, 4, "the email goes out as soon as it can, and only once")
+		require.Len(t, d.written[3].Asked, 1)
 		d.settled = true
 		env.SignalWorkflow(closing.WakeSignal, nil)
 	}, 10*24*time.Hour)
