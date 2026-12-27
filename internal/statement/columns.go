@@ -17,6 +17,7 @@ var (
 	amounts = []string{"amount", "transaction amount"}
 	ins     = []string{"credit", "credit amount", "deposit", "deposits", "money in", "paid in"}
 	outs    = []string{"debit", "debit amount", "withdrawal", "withdrawals", "money out", "paid out"}
+	ways    = []string{"dr/cr", "cr/dr", "debit/credit", "credit/debit", "direction"}
 	texts   = []string{
 		"description", "transaction description", "details", "transaction details", "narrative", "memo", "reference",
 		"transaction ref1", "transaction ref2", "transaction ref3",
@@ -28,7 +29,7 @@ var plain = regexp.MustCompile(`^-?(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$`)
 // moved returns the amount of one line, which is negative when money left the bank.
 func moved(head, cells []string, currency string) (money.Micros, error) {
 	in, out := filled(first(head, cells, ins)), filled(first(head, cells, outs))
-	signed := first(head, cells, amounts)
+	signed, way := first(head, cells, amounts), strings.ToLower(first(head, cells, ways))
 	text := cmp.Or(signed, in, out)
 	if !plain.MatchString(text) {
 		return 0, fmt.Errorf("%q is not an amount", text)
@@ -39,8 +40,8 @@ func moved(head, cells []string, currency string) (money.Micros, error) {
 		return 0, err
 	case !n.Postable(currency):
 		return 0, fmt.Errorf("%s is not a whole amount in %s", text, currency)
-	case signed != "" && n > 0 && has(lower(cells), []string{"dr", "debit"}):
-		return 0, fmt.Errorf("%s is marked as money out, but has no minus sign", text)
+	case signed != "" && n > 0 && (!slices.Contains([]string{"", "cr", "c", "credit", "in"}, way) || has(lower(cells), []string{"dr", "debit"})):
+		return 0, fmt.Errorf("%s has no minus sign, but is not marked as money in", text)
 	case signed != "":
 		return n, nil
 	case in != "" && out != "":
