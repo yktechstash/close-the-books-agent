@@ -192,22 +192,29 @@ func (o *Office) Decide(ctx context.Context, name string, d closing.Decision) er
 	if err != nil {
 		return err
 	}
-	h, err := o.Temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
-		WorkflowID: workflowID(m), UpdateName: closing.DecideUpdate, Args: []any{d},
-		WaitForStage: client.WorkflowUpdateStageCompleted,
-	})
-	if err == nil {
-		err = h.Get(ctx, nil)
-	}
 	var broken *temporal.ApplicationError
-	switch {
-	case errors.As(err, &broken):
-		return Refuse(broken.Message())
-	case notFound(err):
-		return Refuse("this month end is over or has not started")
+	for end := time.Now().Add(decidePatience); ; time.Sleep(200 * time.Millisecond) {
+		h, err := o.Temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
+			WorkflowID: workflowID(m), UpdateName: closing.DecideUpdate, Args: []any{d},
+			WaitForStage: client.WorkflowUpdateStageCompleted,
+		})
+		if err == nil {
+			err = h.Get(ctx, nil)
+		}
+		switch {
+		case errors.As(err, &broken) && broken.Type() == closing.ErrBusyType && time.Now().Before(end) && ctx.Err() == nil:
+			continue // the agent looks after each decision, and a person should not notice
+		case errors.As(err, &broken):
+			return Refuse(broken.Message())
+		case notFound(err):
+			return Refuse("this month end is over or has not started")
+		}
+		return err
 	}
-	return err
 }
+
+// decidePatience is how long a decision waits for a check that is under way.
+const decidePatience = 15 * time.Second
 
 var errStarted = Refuse("this month end has already been started")
 

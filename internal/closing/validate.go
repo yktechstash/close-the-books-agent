@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.temporal.io/sdk/temporal"
+
 	"github.com/yktechstash/close-the-books-agent/internal/flow"
 	"github.com/yktechstash/close-the-books-agent/internal/signin"
 )
@@ -13,10 +15,15 @@ import (
 // agent is the name the audit trail uses for what happens without a person.
 const agent = "agent"
 
+// ErrBusyType marks a decision that was refused only for now.
+const ErrBusyType = "Busy"
+
+var errBusy = temporal.NewApplicationError("the books are being checked, so look at the new state and try again", ErrBusyType)
+
 // validate refuses a bad decision before anything is recorded, and says why.
 func (r *run) validate(d Decision) error {
 	if r.busy {
-		return errors.New("the books are being checked, so look at the new state and try again")
+		return errBusy
 	}
 	if r.flows.Month.Done(r.state.Month) {
 		return errors.New("the month end is over")

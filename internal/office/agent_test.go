@@ -47,11 +47,13 @@ func TestTheAgentWorksThroughAMonth(t *testing.T) {
 	s := see(wake)
 	require.Len(t, s.Asked, 2, "it does not ask twice")
 
-	s = see(approve(s.Asked[0]))
-	require.Len(t, s.Asked, 2)
-	require.False(t, s.Asked[0].Settled.IsZero(), "the decision woke it")
-	require.True(t, s.Asked[1].Settled.IsZero())
-	require.False(t, see(approve(s.Asked[1])).Asked[1].Settled.IsZero())
+	first := see(approve(s.Asked[0]))
+	require.Len(t, first.Asked, 2)
+	require.False(t, first.Asked[0].Settled.IsZero(), "the decision woke it")
+	require.True(t, first.Asked[1].Settled.IsZero())
+	require.NoError(t, wake())
+	last := see(approve(s.Asked[1])) // even while it looks again
+	require.False(t, last.Asked[1].Settled.IsZero())
 
 	past, err := o.Ledger.Recall(ctx, month.Client, time.Time{}, time.Now().Add(time.Hour))
 	require.NoError(t, err)
@@ -67,4 +69,20 @@ func TestTheAgentWorksThroughAMonth(t *testing.T) {
 		}
 	}
 	require.Equal(t, []int{2, 2}, []int{asked, followed})
+
+	// A month end that broke tells it nothing.
+	broken, old := sample.Firm()[0].Month, sample.Firm()[2].Month
+	o.Clients = append(o.Clients, broken, old)
+	_, err = o.Look(ctx, broken.Client)
+	require.NoError(t, err)
+	require.NoError(t, o.Temporal.TerminateWorkflow(ctx, workflowID(broken), "", "test"))
+	sight, err := o.Look(ctx, broken.Client)
+	require.NoError(t, err)
+	require.Equal(t, agent.Sight{Unseen: true}, sight)
+
+	// Temporal has forgotten this one, but the history has not.
+	require.NoError(t, o.Ledger.Remember(ctx, []history.Event{{ID: "1", Client: old.Client, Month: old.Start, At: time.Now(), Kind: history.Checked}}))
+	sight, err = o.Look(ctx, old.Client)
+	require.NoError(t, err)
+	require.Equal(t, agent.Sight{Unseen: true, Over: true}, sight, "it does not start it again")
 }
