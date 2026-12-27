@@ -49,7 +49,7 @@ func Look(m books.Month, r check.Report, now time.Time) []Case {
 			c.Effect += e.Effect
 			c.Early = c.Early && early(e, now)
 		}
-		look{m, now}.into(&c, all)
+		look{m, r, now}.into(&c, all)
 		hold(&c, all)
 		out = append(out, c)
 	}
@@ -74,10 +74,23 @@ func early(e check.Exception, now time.Time) bool {
 
 type look struct {
 	books.Month
-	now time.Time
+	report check.Report
+	now    time.Time
 }
 
 func (l look) sum(a money.Micros) string { return l.Currency + " " + a.Abs().String() }
+
+func (l look) day(t time.Time) string { return t.In(l.Start.Location()).Format("2 January") }
+
+// alike returns what the books should have of an amount, whatever its sign.
+func (l look) alike(a money.Micros) (out []books.Entry) {
+	for _, e := range check.Expected(l.Month) {
+		if e.Amount.Abs() == a.Abs() {
+			out = append(out, e)
+		}
+	}
+	return out
+}
 
 func (l look) into(c *Case, all []check.Exception) {
 	add := func(format string, args ...any) { c.Evidence = append(c.Evidence, fmt.Sprintf(format, args...)) }
@@ -101,39 +114,43 @@ func (l look) into(c *Case, all []check.Exception) {
 	case check.Duplicate:
 		for _, o := range l.Entries {
 			if o.ID != got.ID && o.Kind == got.Kind && o.Amount == got.Amount && o.Reference == got.Reference {
-				add("%s already records the same %s of %s, on %s.", o.ID, o.Kind, l.sum(o.Amount), day(o.Date))
+				add("%s already records the same %s of %s, on %s.", o.ID, o.Kind, l.sum(o.Amount), l.day(o.Date))
 			}
 		}
-		add("Stripe has no second one that is missing from the books.")
-		c.Next = "Remove the extra entry, unless the customer paid again outside Stripe."
+		c.Next = "Approve the fix, which removes the extra entry."
+		if got.Kind == books.Sale {
+			c.Next = "Approve the fix, unless the customer paid again outside Stripe."
+		}
+		for _, o := range l.alike(got.Amount) {
+			if o.Kind == got.Kind && !slices.ContainsFunc(l.report.Matches, func(m check.Match) bool { return m.Expected.ID == o.ID }) {
+				add("Stripe also has a %s of that amount that is not matched yet (%s).", o.Kind, o.ID)
+				c.Next = "Settle that one first, because this entry may belong to it."
+			}
+		}
 	case check.Missing:
 		for _, x := range all {
-			add("Stripe has a %s of %s on %s (%s), and nothing in the books matches it.", x.Expected[0].Kind, l.sum(x.Expected[0].Amount), day(x.Expected[0].Date), x.Expected[0].ID)
+			add("Stripe has a %s of %s on %s (%s), and nothing in the books matches it.", x.Expected[0].Kind, l.sum(x.Expected[0].Amount), l.day(x.Expected[0].Date), x.Expected[0].ID)
 		}
 		c.Next = "Approve the fix, which adds it to the books."
 		if c.Early {
 			c.Next = "Wait, because it is recent and may still be entered."
 		}
 	case check.WrongAmount:
+		if (want.Amount > 0) != (got.Amount > 0) {
+			add("Stripe has %s %s, but %s records it as %s.", l.sum(want.Amount), way(want.Amount), got.ID, l.sum(got.Amount)+" "+way(got.Amount))
+			c.Next = "Approve the fix."
+			break
+		}
 		add("Stripe has %s and %s has %s, so they are %s apart.", l.sum(want.Amount), got.ID, l.sum(got.Amount), l.sum(want.Amount-got.Amount))
 		c.Next = "Approve the fix, unless part of it was paid outside Stripe."
-	case check.Unclear:
-		l.unclear(c, add, e)
-	case check.NotReceived:
-		l.notReceived(c, add, want)
-	case check.Unexpected:
-		near := slices.ContainsFunc(l.Items, func(i books.StripeItem) bool { return i.Gross == got.Amount })
-		add("%s has a %s of %s on %s.", got.ID, got.Kind, l.sum(got.Amount), day(got.Date))
-		if !near {
-			add("Nothing in Stripe this month has that amount.")
-		}
-		c.Next = "Ask the client where it came from."
-		c.Question = fmt.Sprintf("Your books show a %s of %s on %s that Stripe has no record of. Was it paid another way?", got.Kind, l.sum(got.Amount), day(got.Date))
-	case check.UnknownDeposit:
-		add("The bank has %s on %s, and no Stripe payout has that amount.", l.sum(got.Amount), day(got.Date))
-		c.Next = "Ask the client whether there is another Stripe account."
-		c.Question = fmt.Sprintf("Your bank shows %s from Stripe on %s that is not in the Stripe account we see. Do you have another Stripe account?", l.sum(got.Amount), day(got.Date))
 	}
+}
+
+func way(a money.Micros) string {
+	if a < 0 {
+		return "going out"
+	}
+	return "coming in"
 }
 
 // hold replaces advice to approve a fix that the check has withdrawn.
@@ -143,5 +160,3 @@ func hold(c *Case, all []check.Exception) {
 		c.Next = "Settle the unexplained entries first, because one of them may already be this."
 	}
 }
-
-func day(t time.Time) string { return t.Format("2 January") }
