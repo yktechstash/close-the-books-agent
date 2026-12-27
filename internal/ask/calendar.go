@@ -18,6 +18,7 @@ type Period struct {
 type span struct {
 	Period
 	words int
+	ends  bool // it says itself where it ends, as in 1 to 10 December
 }
 
 // calendar knows what day it is where the client is.
