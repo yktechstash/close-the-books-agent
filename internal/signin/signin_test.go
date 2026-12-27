@@ -26,7 +26,7 @@ func TestMembersAreInvitedByEmail(t *testing.T) {
 		"":                               "nobody is invited",
 		"ada=partner":                    "not an email address",
 		"a@b.co c@d.co=partner":          "not an email address",
-		"\u212aim@b.co=partner":          "cannot have",
+		"\u212aim@b.co=partner":          "not an email address",
 		"ada@example.com":                "preparer or a partner",
 		"ada@example.com=admin":          "preparer or a partner",
 		"a@b.co=partner,A@b.co=preparer": "listed twice",

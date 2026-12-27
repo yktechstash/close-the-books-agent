@@ -32,12 +32,9 @@ func ParseMembers(list string) (Members, error) {
 		if entry = strings.TrimSpace(entry); entry == "" {
 			continue
 		}
-		if !plain(entry) {
-			return nil, fmt.Errorf("%q has letters that an email address here cannot have", entry)
-		}
 		email, role, _ := strings.Cut(entry, "=")
 		email, role = clean(email), strings.TrimSpace(role)
-		if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
+		if a, err := mail.ParseAddress(email); !plain(entry) || err != nil || a.Address != email {
 			return nil, fmt.Errorf("%q is not an email address", email)
 		}
 		if r := Role(role); r != Preparer && r != Partner {
