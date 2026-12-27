@@ -6,7 +6,6 @@ package agent
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/yktechstash/close-the-books-agent/internal/investigate"
@@ -32,9 +31,8 @@ type Question struct {
 
 // Sight is what the agent sees when it looks.
 type Sight struct {
-	Cases []investigate.Case `json:"cases"`
-	Open  []string           `json:"open"` // IDs of the exceptions that wait for a person
-	Over  bool               `json:"over"` // the month end is done
+	Cases []investigate.Case `json:"cases"` // only what still waits for a person
+	Over  bool               `json:"over"`  // the month end is done
 }
 
 // News is what changed since the last look.
@@ -52,55 +50,83 @@ type News struct {
 func (s *State) take(now Sight, at time.Time) News {
 	s.Looks++
 	s.Looked, s.Early = at, 0
-	open := func(id string) bool { return slices.Contains(now.Open, id) }
 	n := News{Look: s.Looks, Over: now.Over}
+	n.Settled = s.settle(now.Cases, at)
 	for _, c := range now.Cases {
-		if !slices.ContainsFunc(c.Exceptions, open) {
-			continue // a person has dealt with it
-		}
 		if c.Early {
 			s.Early++
 			continue
 		}
-		asked := func(id string) bool {
-			return slices.ContainsFunc(s.Asked, func(q Question) bool { return q.Settled.IsZero() && slices.Contains(q.Exceptions, id) })
+		known := func(p investigate.Part) bool { // in every detail
+			return slices.ContainsFunc(s.Asked, func(q Question) bool {
+				return q.Settled.IsZero() && slices.ContainsFunc(q.Parts, func(o investigate.Part) bool { return o.ID == p.ID })
+			})
 		}
-		if !slices.ContainsFunc(c.Exceptions, func(id string) bool { return open(id) && !asked(id) }) {
+		if !slices.ContainsFunc(c.Parts, func(p investigate.Part) bool { return !known(p) }) {
 			continue
 		}
-		// It has grown, so the new question replaces the old one.
-		s.Asked = slices.DeleteFunc(s.Asked, func(q Question) bool {
-			return q.Settled.IsZero() && overlap(q.Exceptions, c.Exceptions)
-		})
+		// It has changed or grown, so the new question replaces the old one, or its part.
+		s.Asked = slices.DeleteFunc(s.Asked, func(q Question) bool { return q.Settled.IsZero() && !slices.ContainsFunc(q.Parts, outside(c)) })
+		for i, q := range s.Asked {
+			if q.Settled.IsZero() {
+				s.Asked[i].Parts = slices.DeleteFunc(slices.Clone(q.Parts), func(p investigate.Part) bool { return within(p, c) })
+			}
+		}
 		q := Question{Case: c, At: at}
 		s.Asked, n.Asked = append(s.Asked, q), append(n.Asked, q)
 	}
-	for i, q := range s.Asked {
-		if !q.Settled.IsZero() {
-			continue
-		}
-		if slices.ContainsFunc(q.Exceptions, open) {
+	for _, q := range s.Asked {
+		if q.Settled.IsZero() {
 			n.Waiting++
-			continue
 		}
-		s.Asked[i].Settled = at
-		n.Settled = append(n.Settled, s.Asked[i])
-	}
-	for i := 0; len(s.Asked) > remembers && i < len(s.Asked); {
-		if s.Asked[i].Settled.IsZero() {
-			i++
-			continue
-		}
-		s.Asked = slices.Delete(s.Asked, i, i+1)
 	}
 	return n
 }
 
-// overlap says whether two cases have a problem in common, even if its details
-// changed. The part of an ID before the @ stays the same then.
-func overlap(a, b []string) bool {
-	problem := func(id string) string { id, _, _ = strings.Cut(id, "@"); return id }
-	return slices.ContainsFunc(a, func(x string) bool {
-		return slices.ContainsFunc(b, func(y string) bool { return problem(x) == problem(y) })
+// settle finds what was asked about and is no longer there. If that is only part
+// of a question, the rest keeps waiting.
+func (s *State) settle(cases []investigate.Case, at time.Time) (out []Question) {
+	gone := func(p investigate.Part) bool {
+		return !slices.ContainsFunc(cases, func(c investigate.Case) bool { return within(p, c) })
+	}
+	var waiting []Question
+	for _, q := range s.Asked {
+		if !q.Settled.IsZero() {
+			waiting = append(waiting, q)
+			continue
+		}
+		var left []investigate.Part
+		for _, p := range q.Parts {
+			if !gone(p) {
+				left = append(left, p)
+				continue
+			}
+			done := q
+			done.Title, done.Effect, done.Parts, done.Settled = p.Title, p.Effect, []investigate.Part{p}, at
+			waiting, out = append(waiting, done), append(out, done)
+		}
+		if q.Parts = left; len(left) > 0 {
+			waiting = append(waiting, q)
+		}
+	}
+	for i := 0; i < len(waiting) && len(waiting) > remembers; {
+		if waiting[i].Settled.IsZero() {
+			i++
+			continue
+		}
+		waiting = slices.Delete(waiting, i, i+1)
+	}
+	s.Asked = waiting
+	return out
+}
+
+func outside(c investigate.Case) func(investigate.Part) bool {
+	return func(p investigate.Part) bool { return !within(p, c) }
+}
+
+// within says whether a case is about the same records.
+func within(p investigate.Part, c investigate.Case) bool {
+	return slices.ContainsFunc(c.Parts, func(o investigate.Part) bool {
+		return slices.ContainsFunc(o.Records, func(r string) bool { return slices.Contains(p.Records, r) })
 	})
 }
