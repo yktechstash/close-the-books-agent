@@ -30,7 +30,33 @@ func TestBakery(t *testing.T) {
 	}
 	require.Equal(t, m, Bake(m, m.End.AddDate(0, 0, 5)), "nothing is added after the month")
 
+	early := time.Date(2027, 1, 1, 5, 0, 0, 0, time.FixedZone("Singapore", 8*60*60))
+	require.Equal(t, m, Bakery(early), "it is still December")
+
 	fixed := append([]books.Entry(nil), m.Entries[1:]...)
 	m.Entries = fixed
 	require.Equal(t, fixed, Bake(m, day(31)).Entries, "what people changed stays")
+}
+
+// Someone who approves every fix on the day it comes up never sees the same sale again.
+func TestBakeryAfterFixes(t *testing.T) {
+	start := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
+	m := Bakery(start)
+	for d := range 31 {
+		m = Bake(m, start.AddDate(0, 0, d))
+		fixed := 0
+		for more := true; more; { // some fixes only come up after others
+			r, err := check.Run(m)
+			require.NoError(t, err)
+			more = false
+			for _, e := range r.Exceptions {
+				if e.Fix != nil {
+					m.Entries, more = e.Fix.Apply(m.Entries), true
+					fixed++
+				}
+			}
+		}
+		require.LessOrEqual(t, fixed, 4, "day %d", d+1)
+	}
+	require.Len(t, m.Entries, 2*len(m.Items)+len(m.Payouts), "every sale, fee and payout is there once")
 }
