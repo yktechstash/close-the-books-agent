@@ -2,7 +2,7 @@
 
 Working choices that have not been confirmed. Any of them can change.
 
-- AI will explain exceptions, which use fixed wording for now. Rules decide matches and work out each proposed fix.
+- AI only sorts questions about the past. Rules decide matches, and code writes the explanations, the fixes and the answers.
 - A person approves every change. Similar fixes can be approved together, and each one keeps its own record.
 - A firm chooses its states in a JSON file. The safety rules in [ADR 4](adr/0004-let-firms-define-their-states.md) always hold.
 - "Another person" means someone other than whoever made the last move on that exception, or on the month. With sign-in, the email address counts. With the shared password, this relies on people typing their own name.
