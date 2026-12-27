@@ -48,8 +48,7 @@ func (l *Memory) Load(_ context.Context, client string) (books.Month, error) {
 }
 
 // Apply makes an approved fix once. Repeating a key does nothing, so a retry is
-// safe. It checks the books again first, and refuses unless the same exception
-// is still there with the same details as when it was approved.
+// safe. It refuses if the exception is no longer the one that was approved.
 func (l *Memory) Apply(_ context.Context, client, key, exceptionID string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -60,18 +59,28 @@ func (l *Memory) Apply(_ context.Context, client, key, exceptionID string) error
 	if l.applied[key] {
 		return nil
 	}
-	r, err := check.Run(m)
-	if err != nil { // the books passed this check before, so someone has changed them
-		return fmt.Errorf("%w: %w", ErrChanged, err)
+	m, err := fix(m, exceptionID)
+	if err != nil {
+		return err
 	}
-	i := slices.IndexFunc(r.Exceptions, func(e check.Exception) bool { return e.ID == exceptionID })
-	if i < 0 || r.Exceptions[i].Fix == nil {
-		return fmt.Errorf("%w: %s", ErrChanged, exceptionID)
-	}
-	m.Entries = r.Exceptions[i].Fix.Apply(m.Entries)
 	l.months[client] = m
 	l.applied[key] = true
 	return nil
+}
+
+// fix returns the month with one approved fix made. It checks the books again
+// first, and refuses unless the same exception is still there.
+func fix(m books.Month, exceptionID string) (books.Month, error) {
+	r, err := check.Run(m)
+	if err != nil { // the books passed this check before, so someone has changed them
+		return m, fmt.Errorf("%w: %w", ErrChanged, err)
+	}
+	i := slices.IndexFunc(r.Exceptions, func(e check.Exception) bool { return e.ID == exceptionID })
+	if i < 0 || r.Exceptions[i].Fix == nil {
+		return m, fmt.Errorf("%w: %s", ErrChanged, exceptionID)
+	}
+	m.Entries = r.Exceptions[i].Fix.Apply(m.Entries)
+	return m, nil
 }
 
 // Edit changes a client's entries directly, as a person working in the books would.
