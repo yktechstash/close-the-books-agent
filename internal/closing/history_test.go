@@ -50,6 +50,9 @@ func TestTheHistoryTellsTheWholeStory(t *testing.T) {
 
 	last := past[history.Decided][7]
 	require.Equal(t, []string{"Omar", "dismiss", "Confirmed with the client"}, []string{last.By, last.Move, last.Note})
+	require.Equal(t, []string{"Needs review", "Dismissed"}, []string{last.From, last.To})
+	closed := past[history.MonthMoved][0]
+	require.Equal(t, []string{agent, "Reviewing", "Closed"}, []string{closed.By, closed.From, closed.To})
 	require.NotEmpty(t, last.Title)
 	require.NotEmpty(t, last.Expected)
 	require.Equal(t, s.Report.Start, last.Month)
@@ -67,7 +70,9 @@ func TestTheHistorySaysWhenAFixWasNotMade(t *testing.T) {
 	past := h.past(messy)
 	require.Empty(t, past[history.Decided])
 	require.Len(t, past[history.Refused], 1)
-	require.Contains(t, past[history.Refused][0].Note, "changed")
+	no := past[history.Refused][0]
+	require.Contains(t, no.Note, "changed")
+	require.Equal(t, no.From, no.To, "nothing moved")
 }
 
 // A month end from before the history must not get steps it never had.

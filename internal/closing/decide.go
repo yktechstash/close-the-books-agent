@@ -127,10 +127,10 @@ func (r *run) remind(ctx workflow.Context) error {
 	var a *Activities
 	r.record(ctx, Event{By: agent, Action: "reminded"})
 	r.tell(ctx, history.Event{By: agent, Kind: history.Reminded, Open: len(r.state.Open)})
-	if err := r.save(ctx); err != nil {
+	if err := workflow.ExecuteActivity(withOptions(ctx), a.Remind, r.client, r.state.Month, len(r.state.Open)).Get(ctx, nil); err != nil {
 		return err
 	}
-	return workflow.ExecuteActivity(withOptions(ctx), a.Remind, r.client, r.state.Month, len(r.state.Open)).Get(ctx, nil)
+	return r.save(ctx)
 }
 
 func (r *run) record(ctx workflow.Context, e Event) {

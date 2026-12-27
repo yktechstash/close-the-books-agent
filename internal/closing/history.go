@@ -33,12 +33,15 @@ func (r *run) tellCheck(ctx workflow.Context, before []check.Exception) {
 
 // save sends the new lines to the history. Month ends that started before there
 // was a history have to repeat their old steps exactly, so they go on without it.
+// It finishes even when the month end is cancelled, and waits for as long as the
+// database is away, because a gap in the history would go unnoticed.
 func (r *run) save(ctx workflow.Context) error {
 	lines := r.unsaved
 	r.unsaved = nil
 	if workflow.GetVersion(ctx, "history", workflow.DefaultVersion, 1) == workflow.DefaultVersion || len(lines) == 0 {
 		return nil
 	}
+	ctx, _ = workflow.NewDisconnectedContext(ctx)
 	var a *Activities
 	return workflow.ExecuteActivity(withOptions(ctx), a.Remember, lines).Get(ctx, nil)
 }
