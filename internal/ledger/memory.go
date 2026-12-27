@@ -24,6 +24,7 @@ type Memory struct {
 	mu      sync.Mutex
 	months  map[string]books.Month
 	applied map[string]bool
+	past    []line
 }
 
 // NewMemory returns a ledger that holds the given months, one for each client.
