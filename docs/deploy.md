@@ -60,6 +60,13 @@ One client can use a Stripe sandbox and a QuickBooks test company in Singapore d
 
 A partner then opens `/quickbooks` on the site once to connect the company, and uploads the bank statement. Approved fixes for this client do not change QuickBooks yet.
 
+To have something to check, the site can make two to four invented sales in the Stripe sandbox every morning. Without these settings, the daily visit does nothing:
+
+| Setting | Value |
+|---|---|
+| `STRIPE_SALES_KEY` | A second restricted test key, which can write payment intents, charges and refunds |
+| `CRON_SECRET` | At least 32 random letters and numbers. Vercel sends it with each visit |
+
 ## Limits
 
 - **Shared password.** Without sign-in, people type their own name on a decision, and nothing proves it. That suits a test with invented books, not real financial records.

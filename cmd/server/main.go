@@ -36,7 +36,10 @@ func main() {
 	if one != nil {
 		more = append(more, one.pages().Add)
 	}
-	site := web.New(office.Share(func(ctx context.Context) (*office.Office, func(), error) { return open(ctx, one) }), lock, more...)
+	site, err := daily(web.New(office.Share(func(ctx context.Context) (*office.Office, func(), error) { return open(ctx, one) }), lock, more...), os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "3000"
