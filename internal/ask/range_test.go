@@ -30,18 +30,31 @@ func TestRanges(t *testing.T) {
 		{"from 1 November to 5 December 2025", "2025-11-01 2025-12-06", ""},
 		{"between 20 December and 5 January 2026", "2025-12-20 2026-01-06", ""},
 		{"between March and May", "2026-03-01 2026-06-01", ""},
+		{"December 5 to 10", "2026-12-05 2026-12-11", ""},
+		{"from the 1st to the 10th of December", "2026-12-01 2026-12-11", ""},
+		{"from 1 December up to now", "2026-12-01 2026-12-28", ""},
+		{"what did June approve in November", "2026-11-01 2026-12-01", "what did June approve"},
 		{"from 5 December to today", "2026-12-05 2026-12-28", ""},
 		{"since 1 December until yesterday", "2026-12-01 2026-12-27", ""},
 		{"yesterday and today", "2026-12-26 2026-12-28", ""},
 	})
 	testWhen(t, time.Date(2027, 1, 2, 9, 0, 0, 0, dubai), []whenCase{{"from 20 December to 5 January", "2026-12-20 2027-01-06", ""}})
 
+	now := time.Date(2026, 12, 27, 1, 30, 0, 0, dubai)
 	for _, text := range []string{
-		"may 3 invoices be closed", "invoice 12 may be wrong", "did they agree to march", "invoice INV-2026-11-30",
-		"on 30 February", "10 December to 1 December", "who approved 1040",
+		"may 3 invoices be closed", "invoice 12 may be wrong", "did they agree to march", "invoice INV-2026-11-30", "who approved 1040",
+		"did June reject it", "what happened to invoices 12 and 15",
 	} {
-		p, rest := When(text, time.Date(2026, 12, 27, 1, 30, 0, 0, dubai))
+		p, rest, err := When(text, now)
+		require.NoError(t, err, text)
 		require.False(t, p.Said, text)
 		require.Equal(t, text, rest)
+	}
+	for _, text := range []string{
+		"on 30 February", "10 December to 1 December", "from Friday to Monday", "from today to yesterday", "since 5 December 2030",
+		"this week and last week", "on Friday last week", "in November last month", "from 1 December to Friday 11 December", "last week to some day",
+	} {
+		_, _, err := When(text, now)
+		require.ErrorIs(t, err, ErrUnclear, text)
 	}
 }

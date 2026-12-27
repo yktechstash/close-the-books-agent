@@ -42,10 +42,10 @@ func readDate(words []string, i int) (d date, n int) {
 	if day, err := time.Parse(time.DateOnly, at(words, i)); err == nil {
 		return date{day.Year(), day.Month(), day.Day(), day.Day()}, 1
 	}
-	if d.from, d.to = days(at(words, i)); d.from > 0 { // 5 December, 1-10 December, 1 to 10 December
+	if d.from, d.to = days(at(words, i)); d.from > 0 && !isRecord(at(words, i-1)) { // 5 December, 1-10 December, 1 to 10 December
 		n = 1
-		if _, last := days(at(words, i+2)); last > 0 && isTo(at(words, i+1)) {
-			d.to, n = last, 3
+		if last, more := lastDay(words, i+1); last > 0 {
+			d.to, n = last, 1+more
 		}
 		if at(words, i+n) == "of" {
 			n++
@@ -59,6 +59,9 @@ func readDate(words []string, i int) (d date, n int) {
 		n = 1
 		if d.from, d.to = days(at(words, i+1)); d.from > 0 {
 			n = 2
+			if last, more := lastDay(words, i+2); last > 0 && monthOf(at(words, i+2+more)) == 0 {
+				d.to, n = last, 2+more
+			}
 		}
 	}
 	if d.month == 0 {
@@ -68,13 +71,33 @@ func readDate(words []string, i int) (d date, n int) {
 		d.year = year
 		n++
 	}
-	if w := at(words, i); (w == "may" || w == "march") && d.year == 0 && !isMonth(words, i, n) {
-		return date{}, 0 // may I, we march on
+	w := at(words, i)
+	name := d.from == 0 && (w == "jan" || w == "april" || w == "june")
+	if (w == "may" || w == "march" || name) && d.year == 0 && !isMonth(words, i, n) {
+		return date{}, 0 // may I, we march on, did June approve it
 	}
 	return d, n
 }
 
-// isMonth says whether May or March, which are also verbs, stands where only a month can.
+// lastDay reads the end of a range of days, such as "to the 10th".
+func lastDay(words []string, i int) (day, n int) {
+	if !isTo(at(words, i)) {
+		return 0, 0
+	}
+	n = 2
+	if at(words, i+1) == "the" {
+		n = 3
+	}
+	_, day = days(at(words, i+n-1))
+	return day, n
+}
+
+// isRecord says whether the number after a word is no day, as in invoice 12.
+func isRecord(word string) bool {
+	return slices.Contains([]string{"invoice", "invoices", "bill", "bills", "payout", "po", "number", "no"}, word)
+}
+
+// isMonth says whether May or June, which are also a verb and a name, stands where only a month can.
 func isMonth(words []string, i, n int) bool {
 	said := []string{"in", "on", "since", "from", "between", "during", "after", "before", "until", "till", "for", "of"}
 	return slices.Contains(said, at(words, i-1)) ||

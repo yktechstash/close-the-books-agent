@@ -71,14 +71,17 @@ func (c calendar) read(words []string, i int) (span, bool) {
 		return span{Period: c.whole(1, "day"), words: 1}, true
 	case first == "day" && second == "before" && third == "yesterday":
 		return span{Period: c.whole(2, "day"), words: 3}, true
-	case first == "ever", first == "beginning":
-		return span{Period: Period{Until: c.day(1)}, words: 1}, true
 	case first == "past" && isUnit(second): // the past week is the last 7 days, but last week is a calendar week
 		return span{Period: Period{From: c.ago(1, second).AddDate(0, 0, 1), Until: c.day(1)}, words: 2}, true
 	case last && isUnit(second):
 		return span{Period: c.whole(1, second), words: 2}, true
 	case first == "this" && isUnit(second):
 		return span{Period: c.whole(0, second), words: 2}, true
+	}
+	if second == "couple" && third == "of" {
+		s, ok := c.read(append([]string{"last", "2"}, words[min(i+3, len(words)):]...), 0)
+		s.words++
+		return s, ok && last
 	}
 	unit := strings.TrimSuffix(third, "s")
 	if n := count(second); last && n > 0 && isUnit(unit) { // counting today
@@ -129,4 +132,7 @@ func at(words []string, i int) string {
 	return plain(words[i])
 }
 
-func plain(word string) string { return strings.Trim(strings.ToLower(word), `.,;:?!"'()`) }
+func plain(word string) string {
+	word = strings.Trim(strings.ToLower(word), `.,;:?!"'()`)
+	return strings.TrimSuffix(strings.TrimSuffix(word, "'s"), "’s") // yesterday's payments
+}

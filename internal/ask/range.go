@@ -1,8 +1,12 @@
 package ask
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
-// span reads one time, or a range of two, that starts at a word.
+// span reads one time, or a range of two, that starts at a word. It is not ok
+// when it has words, but they name no time that exists.
 func (c calendar) span(words []string, i int) (span, bool) {
 	d, n := readDate(words, i)
 	first, isDate := span{words: n, ends: d.from != d.to}, n > 0
@@ -22,7 +26,13 @@ func (c calendar) span(words []string, i int) (span, bool) {
 	}
 	ok := true
 	next := i + first.words
+	if at(words, next) == "up" {
+		next++
+	}
 	if isTo(at(words, next)) {
+		if w := at(words, next+1); w == "date" || w == "now" {
+			words = append(slices.Clone(words[:next+1]), "today")
+		}
 		if at(words, next+1) == "the" {
 			next++
 		}
@@ -35,7 +45,7 @@ func (c calendar) span(words []string, i int) (span, bool) {
 			}
 			last, valid := end.after(c, first.From)
 			// An end that is far off means that the range is back to front.
-			return span{Period{From: first.From, Until: last.Until}, next + 1 + n - i, true}, ok && valid && last.Until.Before(c.day(63))
+			return span{Period{From: first.From, Until: last.Until}, next + 1 + n - i, true}, ok && valid && !d.backwards(end) && last.Until.Before(c.day(63))
 		}
 		if end, isTime := c.read(words, next+1); isTime {
 			if isDate {
@@ -48,6 +58,11 @@ func (c calendar) span(words []string, i int) (span, bool) {
 		first.Period, ok = d.begun(c, c.now)
 	}
 	return first, ok
+}
+
+// backwards says that a range within one month ends before it starts.
+func (d date) backwards(end date) bool {
+	return d.month == end.month && d.year == 0 && end.year == 0 && end.to > 0 && end.to < d.from
 }
 
 // after is the first such date on or after a day.
