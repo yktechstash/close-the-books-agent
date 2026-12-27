@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -9,49 +10,48 @@ import (
 	"github.com/yktechstash/close-the-books-agent/internal/investigate"
 )
 
-func about(ids ...string) investigate.Case { return investigate.Case{Title: ids[0], Exceptions: ids} }
+// about makes a case from IDs such as "missing:ch_5@a", which is about record ch_5.
+func about(ids ...string) investigate.Case {
+	c := investigate.Case{Title: strings.Join(ids, "+")}
+	for _, id := range ids {
+		_, record, _ := strings.Cut(id, ":")
+		record, _, _ = strings.Cut(record, "@")
+		c.Parts = append(c.Parts, investigate.Part{ID: id, Title: id, Records: []string{record}})
+	}
+	return c
+}
+
+func early(c investigate.Case) investigate.Case { c.Early = true; return c }
 
 func TestTake(t *testing.T) {
 	var s State
-	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	look := func(cases []investigate.Case, open ...string) (asked, settled []string) {
-		at = at.AddDate(0, 0, 1)
-		n := s.take(Sight{Cases: cases, Open: open}, at)
-		for _, q := range n.Asked {
-			asked = append(asked, q.Title)
+	for _, look := range []struct {
+		why            string
+		cases          []investigate.Case
+		asked, settled []string
+	}{
+		{"a recent one may solve itself", []investigate.Case{about("fee:1@a", "fee:2@a"), early(about("missing:3@a"))}, []string{"fee:1@a+fee:2@a"}, nil},
+		{"it does not ask twice", []investigate.Case{about("fee:1@a", "fee:2@a")}, nil, nil},
+		{"one part is settled, and the rest waits", []investigate.Case{about("fee:2@a")}, nil, []string{"fee:1@a"}},
+		{"it grew", []investigate.Case{about("fee:2@a", "fee:4@a")}, []string{"fee:2@a+fee:4@a"}, nil},
+		{"its type and details changed, so it is not settled", []investigate.Case{about("wrong:2@b"), about("fee:4@a")}, []string{"wrong:2@b"}, nil},
+		{"recent again, but still there", []investigate.Case{early(about("missing:2@c")), about("fee:4@a")}, nil, nil},
+		{"all gone", nil, nil, []string{"fee:4@a", "wrong:2@b"}},
+		{"back again", []investigate.Case{about("fee:4@a")}, []string{"fee:4@a"}, nil},
+	} {
+		n := s.take(Sight{Cases: look.cases}, time.Now())
+		titles := func(all []Question) (out []string) {
+			for _, q := range all {
+				out = append(out, q.Title)
+			}
+			return out
 		}
-		for _, q := range n.Settled {
-			settled = append(settled, q.Title)
-		}
-		return asked, settled
+		require.Equal(t, look.asked, titles(n.Asked), look.why)
+		require.ElementsMatch(t, look.settled, titles(n.Settled), look.why)
 	}
-	fee, lost, late := about("fee:1@a"), about("lost:2@a"), about("late:3@a")
-	late.Early = true
-
-	asked, settled := look([]investigate.Case{fee, lost, late}, "fee:1@a", "lost:2@a", "late:3@a")
-	require.Equal(t, []string{"fee:1@a", "lost:2@a"}, asked, "the recent one may solve itself")
-	require.Empty(t, settled)
-	require.Equal(t, 1, s.Early)
-
-	asked, settled = look([]investigate.Case{fee, lost}, "fee:1@a", "lost:2@a")
-	require.Empty(t, asked, "it does not ask twice")
-	require.Empty(t, settled)
-
-	asked, settled = look([]investigate.Case{fee, lost}, "fee:1@a")
-	require.Empty(t, asked)
-	require.Equal(t, []string{"lost:2@a"}, settled, "a person dismissed it, so it is still in the books")
-
-	asked, settled = look([]investigate.Case{about("fee:1@b", "fee:4@a")}, "fee:1@b", "fee:4@a")
-	require.Equal(t, []string{"fee:1@b"}, asked, "it changed and grew")
-	require.Empty(t, settled, "and is not settled")
-	require.Len(t, s.Asked, 2)
-
-	_, settled = look(nil)
-	require.Equal(t, []string{"fee:1@b"}, settled)
-
 	for range 2 * remembers {
-		look([]investigate.Case{fee}, "fee:1@a")
-		look(nil)
+		s.take(Sight{Cases: []investigate.Case{about("fee:1@a")}}, time.Now())
+		s.take(Sight{}, time.Now())
 	}
 	require.Len(t, s.Asked, remembers)
 }
