@@ -20,6 +20,8 @@ func TestRunBank(t *testing.T) {
 		"wrong amount":          {books.BankLine{Description: "STRIPE po_1", Amount: usd("1114.31"), Date: day(6)}, 6, []Type{NotReceived, UnknownDeposit}, 0},
 		"punctuation":           {books.BankLine{Description: "STRIPE (po_1).", Amount: usd("1114.30"), Date: day(20)}, 6, nil, 0},
 		"due after the month":   {books.BankLine{}, 31, nil, 1},
+		"due before the month":  {books.BankLine{}, 0, nil, 0},
+		"banked after a delay":  {books.BankLine{Description: "STRIPE po_1", Amount: usd("1114.30"), Date: day(1)}, 0, nil, 0},
 		"3 days before the end": {books.BankLine{}, 28, nil, 1},
 		"4 days before the end": {books.BankLine{}, 27, []Type{NotReceived}, 0},
 	} {
