@@ -14,7 +14,7 @@ import (
 )
 
 // version pins what Stripe's answers look like.
-const version = "2026-09-30.endive"
+const version = "2026-12-16.endive"
 
 // Client reads one Stripe account. It has no way to change anything.
 type Client struct {
@@ -67,6 +67,7 @@ func list[T interface{ id() string }](ctx context.Context, c *Client, path strin
 	query = maps.Clone(query)
 	query.Set("limit", "100")
 	var all []T
+	seen := map[string]bool{"": true} // where earlier pages ended
 	for {
 		var page struct {
 			Object string `json:"object"`
@@ -87,9 +88,10 @@ func list[T interface{ id() string }](ctx context.Context, c *Client, path strin
 		if n := len(page.Data); n > 0 {
 			last = page.Data[n-1].id()
 		}
-		if last == "" || last == query.Get("starting_after") {
+		if seen[last] {
 			return nil, fmt.Errorf("stripe: %s has more to read, but does not say where it goes on", path)
 		}
+		seen[last] = true
 		query.Set("starting_after", last)
 	}
 }
