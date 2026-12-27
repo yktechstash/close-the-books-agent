@@ -36,7 +36,7 @@ func OpenPostgres(ctx context.Context, url string) (*Postgres, error) {
 		return nil, err
 	}
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Conn().PgConn().Exec(ctx, schema+statements+connections+pastEvents+spending).ReadAll()
+		_, err := tx.Conn().PgConn().Exec(ctx, schema+statements+connections+pastEvents).ReadAll()
 		return err
 	})
 	if err != nil {
